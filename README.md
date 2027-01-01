@@ -163,7 +163,7 @@ python scripts/report.py
 pytest -q
 ```
 
-`constraints.txt` pins the versions behind the numbers: Python 3.12, torch 2.16.0, tensorflow 2.22.1, keras 3.16.0. The training scripts skip a run whose file already exists under `results/runs/`.
+`constraints.txt` pins the versions behind the numbers: Python 3.12, torch 2.16.0, tensorflow 2.22.1, keras 3.16.0. `run_recipe.py` keeps a run file under `results/runs/` only when it was made with the same steps, evaluation steps and library versions, and it stops on a file made otherwise or cut short unless `--overwrite` is given. `summarise_recipe.py` stops when the run files disagree on those settings.
 
 ## Protocol
 

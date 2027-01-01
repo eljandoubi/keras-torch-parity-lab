@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from keras_torch_parity.results import read_json, write_json
+from keras_torch_parity.results import read_json, shared_settings, write_json
 from keras_torch_parity.spec import ModelSpec
-from keras_torch_parity.stages import ALL_STAGES, BATCH_SIZE, SEEDS, STEPS
+from keras_torch_parity.stages import ALL_STAGES, BATCH_SIZE, SEEDS
 from keras_torch_parity.stats import summarise
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +18,12 @@ def main() -> None:
     missing = [f"{s}_seed{n}" for s in ALL_STAGES for n in SEEDS if n not in runs[s]]
     if missing:
         raise SystemExit(f"missing runs: {', '.join(missing)}")
+    try:
+        settings = shared_settings(
+            [run for s in ALL_STAGES for run in runs[s].values()]
+        )
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     summary = summarise(runs)
     summary["run_log"] = [
         {
@@ -36,11 +42,11 @@ def main() -> None:
     summary["setup"] = {
         "parameters": ModelSpec(vocab_size=data["vocabulary_size"]).parameter_count(),
         "batch_size": BATCH_SIZE,
-        "steps_per_run": STEPS,
+        "steps_per_run": settings["steps"],
         "train_molecules": data["train_molecules"],
         "validation_molecules": data["val_molecules"],
     }
-    summary["versions"] = runs["T"][0]["versions"]
+    summary["versions"] = settings["versions"]
     print(write_json(ROOT / "results" / "recipe.json", summary))
 
 

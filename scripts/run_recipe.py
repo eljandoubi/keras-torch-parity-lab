@@ -12,7 +12,7 @@ from keras_torch_parity.recipe import (
     train_keras,
     train_torch,
 )
-from keras_torch_parity.results import write_json
+from keras_torch_parity.results import library_versions, reuse_run, write_json
 from keras_torch_parity.spec import ModelSpec
 from keras_torch_parity.stages import (
     EVAL_STEPS,
@@ -33,6 +33,7 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="*", type=int, default=list(SEEDS))
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "runs")
+    parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     configure_threads()
     torch.set_num_threads(4)
@@ -43,10 +44,19 @@ def main() -> None:
     default = [TORCH_STAGE] if args.framework == "torch" else list(KERAS_STAGES)
     names = args.stages or default
     stages = keras_stages(spec)
+    expected = {
+        "steps": args.steps,
+        "val_steps": list(eval_steps),
+        "versions": library_versions(),
+    }
     for name in names:
         for seed in args.seeds:
             path = args.out / f"{name}_seed{seed}.json"
-            if path.exists():
+            try:
+                keep = reuse_run(path, expected, args.overwrite)
+            except ValueError as error:
+                raise SystemExit(f"{error}; pass --overwrite to redo it") from error
+            if keep:
                 print(f"{name} seed {seed}: already there", flush=True)
                 continue
             if args.framework == "torch":

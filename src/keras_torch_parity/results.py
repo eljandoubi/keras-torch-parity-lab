@@ -2,11 +2,13 @@
 
 import json
 import os
+from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 PACKAGES = ("torch", "tensorflow", "keras", "numpy", "selfies", "pandas", "matplotlib")
+RUN_SETTINGS = ("steps", "val_steps", "versions")
 
 
 def library_versions() -> dict[str, str]:
@@ -39,6 +41,32 @@ def write_json(path: Path, payload: Any) -> Path:
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_text())
+
+
+def reuse_run(path: Path, expected: Mapping[str, Any], overwrite: bool) -> bool:
+    """Whether to keep the run file at path; ValueError if it is stale or cut short."""
+    if overwrite or not path.exists():
+        return False
+    try:
+        run = read_json(path)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{path} is cut short ({error})") from error
+    differ = [key for key, value in expected.items() if run.get(key) != value]
+    if differ:
+        raise ValueError(f"{path} was made with other {', '.join(differ)}")
+    return True
+
+
+def shared_settings(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Steps, evaluation steps and versions that every run has; ValueError if not."""
+    differ = [
+        key
+        for key in RUN_SETTINGS
+        if len({json.dumps(run[key], sort_keys=True) for run in runs}) > 1
+    ]
+    if differ:
+        raise ValueError(f"the run files disagree on {', '.join(differ)}")
+    return {key: runs[0][key] for key in RUN_SETTINGS}
 
 
 def load_average() -> list[float]:
