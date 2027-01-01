@@ -226,7 +226,7 @@ Each claim below names its source and the exact form that was tested. A source m
 - Each stage has three seeds, so the 95 percent bootstrap interval of a mean is the range of the three values, and a share of the gap that is small against the seed spread cannot be told from noise.
 - The stages are cumulative and follow the order of the defaults table. Another order would give other shares, and two defaults that interact, K2 and K3 here, cannot be separated by it.
 - The papers marked "not re-read" in the method notes were not opened, and the ZINC terms of use were not read.
-- The timings come from a laptop CPU that other jobs were using; the load is in the table. They are relative to PyTorch eager and are not a benchmark.
+- The timings come from a laptop CPU that other processes were using; the load is in the table. They are relative to PyTorch eager and are not a benchmark.
 - `constraints.txt` pins the versions behind the numbers and the CI file installs them. The CI has not run, because nothing from this folder was pushed.
 - The defaults table and its source checks describe torch 2.16.0, tensorflow 2.22.1 and keras 3.16.0. They are meant to fail on a version that changes one of those defaults or moves a private module that a check reads.
 
