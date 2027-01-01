@@ -13,14 +13,12 @@ license-files = ["LICENSE"]
 authors = [{ name = "AbdelKarim ELJANDOUBI" }]
 dependencies = [
     "numpy<2.6",
-    "scipy",
     "pandas",
     "selfies",
     "torch",
     "tensorflow-cpu; sys_platform == 'linux'",
     "tensorflow; sys_platform != 'linux'",
     "matplotlib",
-    "pyyaml",
 ]
 
 [project.optional-dependencies]
