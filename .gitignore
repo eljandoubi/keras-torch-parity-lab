@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/
+*.pt
+*.pth
+*.ckpt
+*.keras
+*.npz
+dist/
+build/
+*.egg-info/

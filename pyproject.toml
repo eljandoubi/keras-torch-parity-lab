@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keras-torch-parity-lab"
+version = "0.1.0"
+description = "A measured parity study of one small Transformer in Keras 3 (TensorFlow) and PyTorch"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "AbdelKarim ELJANDOUBI" }]
+dependencies = [
+    "numpy<2.6",
+    "scipy",
+    "pandas",
+    "selfies",
+    "torch",
+    "tensorflow-cpu; sys_platform == 'linux'",
+    "tensorflow; sys_platform != 'linux'",
+    "matplotlib",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
