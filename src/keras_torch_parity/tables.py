@@ -302,6 +302,11 @@ def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
     removed = sum(stages[s]["share_removed"] for s in CHAIN[1:])
     verdict = recipe["verdict"]["defaults_explain_the_difference"]
     kc_worst = max(abs(gap) for gap in recipe["kc_minus_torch_by_seed"])
+    keras_spread = stages["K0"]["final"]["std"]
+    if recipe["gap"] > keras_spread:
+        versus_keras = "and larger than"
+    else:
+        versus_keras = "but smaller than"
     outside = [str(s) for s, ok in stages["K7"]["inside_spread"].items() if not ok]
     if verdict:
         ending = "so by the protocol's rule the defaults do explain the difference."
@@ -316,10 +321,11 @@ def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
         f"With every numeric choice taken from the spec, the Keras and PyTorch models "
         f"give the same logits to within {_sci(logit)} and the same gradients to "
         f"within {_sci(gradient)} in relative terms.",
-        f"With every default left as it is, Keras ends 200 steps at a validation loss "
-        f"of {stages['K0']['final']['mean']:.3f} nats per symbol and PyTorch at "
-        f"{stages['T']['final']['mean']:.3f}, a gap of {recipe['gap']:.3f} that is "
-        f"{recipe['gap_over_yardstick']:.1f} times the spread between PyTorch seeds.",
+        f"Left at their defaults, the final validation loss is "
+        f"{stages['K0']['final']['mean']:.3f} nats per symbol for Keras and "
+        f"{stages['T']['final']['mean']:.3f} for PyTorch, a gap of "
+        f"{recipe['gap']:.3f} that is {recipe['gap_over_yardstick']:.1f} times the "
+        f"PyTorch seed spread {versus_keras} the Keras one, {keras_spread:.3f}.",
         f"Setting the listed defaults removes {removed * 100:.0f}% of the gap, and "
         f"Keras trained from the PyTorch weights ends within {_sci(kc_worst)} of "
         f"PyTorch, {ending}",
@@ -359,6 +365,16 @@ def data_sentence(summary: dict[str, Any]) -> str:
         f"symbols. That gives a vocabulary of {summary['vocabulary_size']} symbols, "
         f"and {summary['unknown_symbols_in_validation']} validation symbols fall "
         f"outside it."
+    )
+
+
+def gap_sentence(recipe: dict[str, Any]) -> str:
+    """The paired difference K0 minus T at the last step, with its interval."""
+    d = recipe["stages"]["K0"]["minus_torch"]
+    return (
+        f"Paired by seed, K0 minus T at step {recipe['steps'][-1]} has a mean of "
+        f"{d['mean']:+.4f} and a 95% interval from {d['ci_low']:+.4f} to "
+        f"{d['ci_high']:+.4f}."
     )
 
 
@@ -429,6 +445,7 @@ def all_tables(results: Path) -> dict[str, str]:
         "p2_defaults": defaults_table(defaults),
         "p3_data": data_sentence(read_json(results / "data_summary.json")),
         "p3_setup": setup_sentence(recipe),
+        "p3_gap": gap_sentence(recipe),
         "p3_kc": kc_sentence(recipe),
         "p3_init": init_sentence(read_json(results / "init_check.json")),
         "p3_timing": timing_sentence(recipe),

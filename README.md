@@ -4,7 +4,7 @@ Is a small decoder-only Transformer written in Keras 3 on the TensorFlow backend
 
 ## Results
 
-With every numeric choice taken from the spec, the Keras and PyTorch models give the same logits to within 1.4e-06 and the same gradients to within 2.6e-06 in relative terms. With every default left as it is, Keras ends 200 steps at a validation loss of 1.425 nats per symbol and PyTorch at 1.400, a gap of 0.026 that is 7.9 times the spread between PyTorch seeds. Setting the listed defaults removes 88% of the gap, and Keras trained from the PyTorch weights ends within 3.6e-05 of PyTorch, but the protocol's rule fails at step 100, so by that rule the defaults do not explain the difference.
+With every numeric choice taken from the spec, the Keras and PyTorch models give the same logits to within 1.4e-06 and the same gradients to within 2.6e-06 in relative terms. Left at their defaults, the final validation loss is 1.425 nats per symbol for Keras and 1.400 for PyTorch, a gap of 0.026 that is 7.9 times the PyTorch seed spread but smaller than the Keras one, 0.038. Setting the listed defaults removes 88% of the gap, and Keras trained from the PyTorch weights ends within 3.6e-05 of PyTorch, but the protocol's rule fails at step 100, so by that rule the defaults do not explain the difference.
 
 ### P1: one function, once the numeric choices are fixed
 
@@ -75,7 +75,7 @@ The split visited 22,024 of the 249,455 rows of the table and skipped 24 of them
 | K7 | embedding gradient made dense | 1.4028 | 0.0027 | 1.3997 | 1.4046 | 1.3997 to 1.4046 |
 | KC | PyTorch initial weights copied in | 1.3997 | 0.0032 | 1.3972 | 1.4034 | 1.3972 to 1.4034 |
 
-The stages that keep the Keras initialisers, K0 to K2, spread much more across seeds than PyTorch does, so their intervals are wide. From K4 on, the spread is of the size of the PyTorch one.
+Paired by seed, K0 minus T at step 200 has a mean of +0.0255 and a 95% interval from -0.0162 to +0.0503. With three seeds the gap is larger than the PyTorch spread, as the rule asks, but that interval contains zero: one K0 seed ends below every PyTorch run, so the gap is not separated from the spread of K0 itself. The stages that keep the Keras initialisers, K0 to K2, spread much more across seeds than PyTorch does, so their intervals are wide. From K4 on, the spread is of the size of the PyTorch one.
 
 The next table gives, for each stage, the paired change from the stage before with its interval, the share of the gap that the stage removes, the paired difference to T, and the inside-the-spread check at steps `100`, `150` and `200`.
 

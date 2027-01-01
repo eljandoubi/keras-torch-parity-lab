@@ -157,14 +157,29 @@ def test_headlines_by_hand():
         "4.0e-06 in relative terms."
     )
     assert second == (
-        "With every default left as it is, Keras ends 200 steps at a validation loss "
-        "of 1.600 nats per symbol and PyTorch at 1.100, a gap of 0.500 that is 5.0 "
-        "times the spread between PyTorch seeds."
+        "Left at their defaults, the final validation loss is 1.600 nats per symbol "
+        "for Keras and 1.100 for PyTorch, a gap of 0.500 that is 5.0 times the "
+        "PyTorch seed spread and larger than the Keras one, 0.100."
     )
     assert third == (
         "Setting the listed defaults removes 90% of the gap, and Keras trained from "
         "the PyTorch weights ends within 5.0e-02 of PyTorch, so by the protocol's "
         "rule the defaults do explain the difference."
+    )
+
+
+def test_headline_says_smaller_when_the_keras_spread_exceeds_the_gap():
+    runs = make_runs()
+    runs["K0"][0]["val_loss"][-1] = 0.5
+    second = tables.headlines(parity_rows(), summarise(runs))[1]
+    assert "but smaller than the Keras one, 0." in second
+
+
+def test_gap_sentence_gives_the_paired_interval_of_k0_minus_t():
+    recipe = summarise(make_runs())
+    assert tables.gap_sentence(recipe) == (
+        "Paired by seed, K0 minus T at step 200 has a mean of +0.5000 and a 95% "
+        "interval from +0.5000 to +0.5000."
     )
 
 

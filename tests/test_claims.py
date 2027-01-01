@@ -54,6 +54,13 @@ def test_there_are_ten_stages_and_their_batches_are_equal_for_every_seed():
     assert all(RECIPE["batch_digests_equal_by_seed"].values())
 
 
+def test_the_k0_gap_passes_the_yardstick_but_its_interval_contains_zero():
+    paired = STAGES["K0"]["minus_torch"]
+    assert RECIPE["gap"] > YARDSTICK
+    assert paired["ci_low"] < 0 < paired["ci_high"]
+    assert min(STAGES["K0"]["final_by_seed"]) < min(STAGES["T"]["final_by_seed"])
+
+
 def test_keras_defaults_spread_more_and_the_torch_initialisers_do_not():
     torch_std = STAGES["T"]["final"]["std"]
     for stage in ("K0", "K1", "K2"):
