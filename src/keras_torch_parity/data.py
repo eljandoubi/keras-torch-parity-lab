@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 import selfies
 
+from .results import replace_text
+
 PAD, BOS, EOS, UNK = 0, 1, 2, 3
 SPECIALS = ("<pad>", "<bos>", "<eos>", "<unk>")
 SYMBOL = re.compile(r"\[[^\]]*\]|\.")
@@ -102,9 +104,8 @@ def build_split(
 
 
 def save_split(split: Split, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"train": split.train, "val": split.val, "counts": split.counts}
-    path.write_text(json.dumps(payload))
+    replace_text(path, json.dumps(payload))
 
 
 def load_split(path: Path) -> Split:

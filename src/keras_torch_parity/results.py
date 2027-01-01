@@ -20,10 +20,20 @@ def library_versions() -> dict[str, str]:
     return found
 
 
+def replace_text(path: Path, text: str) -> None:
+    """Write text to a file next to path, then move it over path in one step."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".part")
+    try:
+        partial.write_text(text)
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def write_json(path: Path, payload: Any) -> Path:
     """Write payload as sorted, indented JSON and return the path."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    replace_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     return path
 
 
