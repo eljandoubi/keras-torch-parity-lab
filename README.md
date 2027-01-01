@@ -17,7 +17,7 @@ The aligned builds pass both tolerances for every seed and for both attention va
 | Keras LayerNorm epsilon | `scratch` | 8.5e-04 | no | 7.2e-04 | yes |
 | Keras LayerNorm epsilon | `builtin` | 8.5e-04 | no | 7.2e-04 | yes |
 
-The cause search changes one setting at a time on the aligned `scratch` build. The library-default build differs from the aligned one only by the LayerNorm epsilon, since the default GELU of `keras.activations.gelu` is the exact form of the spec, so its logit difference is the effect of the epsilon. A scale of `1/sqrt(128)` in place of `1/sqrt(32)` would move them most, but both libraries use `1/sqrt(32)` when the head width is the key width. The tanh GELU also crosses the logit tolerance, but both libraries default to the exact form. The mask constant and the softmax precision do not move the logits at this scale.
+The cause search changes one setting at a time on the aligned `scratch` build. The library-default build differs from the aligned one only by the LayerNorm epsilon, since the default GELU of `keras.activations.gelu` is the exact form of the spec, so its logit difference is the effect of the epsilon. A scale of `1/sqrt(128)` in place of `1/sqrt(32)` would move them most, but both libraries use `1/sqrt(32)` when the head width is the key width. The tanh GELU also crosses the logit tolerance, but `nn.GELU` and `keras.activations.gelu`, which the two models call, default to the exact form; `keras.ops.gelu` defaults to tanh. The mask constant and the softmax precision do not move the logits at this scale.
 
 | Change | Logits | Gradients | Logits move by more than 1e-4 |
 | --- | --- | --- | --- |
@@ -31,24 +31,24 @@ The cause search changes one setting at a time on the aligned `scratch` build. T
 
 ### P2: where the defaults differ
 
-Of the 20 items, 11 differ between the two libraries and 9 agree. Of the 11 that differ, the stages of P3 cover 9, and the others are D9 and D17. D9 is a difference in the formula of the Adam update and D17 a mask constant that only the Keras attention layers use. Each value comes from `inspect.signature` of the installed constructor or from the installed source, and every initialisation was also sampled from layers of width `512` and compared with its closed form.
+Of the 20 items, 11 differ between the two libraries and 9 agree. Of the 11 that differ, the stages of P3 cover 9, and the others are D9 and D17. D9 is a difference in the formula of the Adam update and D17 a mask constant that only the Keras attention layers use. Each value comes from `inspect.signature` of the installed constructor, from the installed source or from a one-step measurement, and every initialisation was also sampled from layers of width `512` and compared with its closed form.
 
 | Id | Item | PyTorch 2.16.0 | Keras 3.16.0 | Same | Stage |
 | --- | --- | --- | --- | --- | --- |
 | D1 | LayerNorm epsilon | 1e-05 | 0.001 | no | K1 |
-| D2 | Dense or Linear kernel | U(-b, b), b = 1/sqrt(fan_in) | U(-b, b), b = sqrt(6/(fan_in+fan_out)) | no | K2 |
-| D3 | Dense or Linear bias | U(-b, b), b = 1/sqrt(fan_in) | zeros | no | K2 |
-| D4 | Attention projections | in U(-b, b), b = sqrt(6/(4d)); out U(-b, b), b = 1/sqrt(d); biases 0 | all four U(-b, b), b = sqrt(6/(2d)); biases 0 | no | K2 |
-| D5 | Embedding | normal, mean 0, std 1 | U(-0.05, 0.05) | no | K3 |
-| D6 | Output layer | as Linear, b = 1/sqrt(d) | as Dense, b = sqrt(6/(d+vocab)) | no | K4 |
+| D2 | Dense or Linear kernel | U(-b, b), b = 1/sqrt(fan_in) (kaiming_uniform_) | U(-b, b), b = sqrt(6/(fan_in+fan_out)) (glorot_uniform) | no | K2 |
+| D3 | Dense or Linear bias | U(-b, b), b = 1/sqrt(fan_in) (uniform_) | zeros | no | K2 |
+| D4 | Attention projections | in U(-b, b), b = sqrt(6/(4d)) (xavier_uniform_); out as Linear, b = 1/sqrt(d); biases 0 (constant_) | all four U(-b, b), b = sqrt(6/(2d)) (glorot_uniform); biases zeros | no | K2 |
+| D5 | Embedding | normal, mean 0, std 1 (normal_) | U(-0.05, 0.05) (uniform) | no | K3 |
+| D6 | Output layer | as Linear, b = 1/sqrt(d) (kaiming_uniform_) | as Dense, b = sqrt(6/(d+vocab)) (glorot_uniform) | no | K4 |
 | D7 | Adam epsilon | 1e-08 | 1e-07 | no | K5 |
 | D8 | Adam betas | (0.9, 0.999) | (0.9, 0.999) | yes | none |
 | D9 | Where epsilon enters | added after the bias correction of v | added to sqrt(v) before the step size correction | no | none |
 | D10 | AdamW weight decay | 0.01 | 0.004 | no | K6 |
 | D11 | Decay decoupled from the gradient | yes | yes | yes | none |
 | D12 | Decay scaled by the learning rate | yes | yes | yes | none |
-| D13 | Variables that decay | all parameters | all variables | yes | none |
-| D14 | GELU form | exact (erf) | exact (erf) | yes | none |
+| D13 | Variables that decay | kernel, bias, LayerNorm scale, LayerNorm offset, embedding | kernel, bias, LayerNorm scale, LayerNorm offset, embedding | yes | none |
+| D14 | GELU form of nn.GELU and keras.activations.gelu | exact (erf) | exact (erf); tanh in keras.ops.gelu | yes | none |
 | D15 | Attention dropout rate | 0 | 0 | yes | none |
 | D16 | Attention dropout placement | on the softmax output | on the softmax output | yes | none |
 | D17 | Attention mask constant | -inf | -2.3727e+38 fused, -1e+09 Softmax layer | no | none |
@@ -213,7 +213,7 @@ Each claim below names its source and the exact form that was tested. A source m
 
 - Model layout (P1, P3): a decoder-only Transformer with learned positions and pre-normalisation, the layout of Radford, Wu, Child, Luan, Amodei and Sutskever, 2019, "Language Models are Unsupervised Multitask Learners", technical report, with the LayerNorm placement analysed by Xiong et al., 2020, "On Layer Normalization in the Transformer Architecture", ICML. Neither text was re-read. The form tested is the model of `spec.py`, `torch_model.py` and `tf_model.py`.
 - Attention (P1): softmax(QK^T / sqrt(d_k))V with the future positions set to minus infinity before the softmax (Vaswani et al., 2017, "Attention Is All You Need", sections 3.2.1 and 3.2.3, both read). The form tested is the `scratch` and `builtin` Keras variants against `torch.nn.MultiheadAttention`, plus a two-position hand computation in `tests/test_tf_model.py`.
-- GELU (P1, P2): Hendrycks and Gimpel, 2016, "Gaussian Error Linear Units (GELUs)", not re-read. The form tested is the exact erf version in both libraries and the tanh version as one of the single-setting changes.
+- GELU (P1, P2): Hendrycks and Gimpel, 2016, "Gaussian Error Linear Units (GELUs)", not re-read. The form tested is the exact erf version of `nn.GELU` and `keras.activations.gelu` and the tanh version as one of the single-setting changes. `keras.ops.gelu` defaults to the tanh version (row D14).
 - Initialisers (P2, P3): Glorot and Bengio, 2010, "Understanding the difficulty of training deep feedforward neural networks" for Glorot uniform, and He, Zhang, Ren and Sun, 2015, "Delving Deep into Rectifiers" for the Kaiming uniform that PyTorch applies with a equal to sqrt(5). Neither was re-read. The form tested is the closed-form bound and standard deviation of each tensor against samples from layers of width 512, and the lines of the installed source that `source_checks` in `defaults.py` quotes.
 - Adam and AdamW (P2, P3): Kingma and Ba, 2015, "Adam: A Method for Stochastic Optimization", and Loshchilov and Hutter, 2019, "Decoupled Weight Decay Regularization", neither re-read. I rely on them only for the idea that AdamW shrinks the weights directly, at a rate scaled by the learning rate. The form tested is each library's update on dense arrays against a NumPy reference written from the installed update lines, with epsilon, weight decay and repeated ids varied (`tests/test_optimizers.py`).
 - Data (P3): ZINC250k as shipped in the chemical_vae repository (see the last section) and SELFIES (Krenn, Häse, Nigam, Friederich and Aspuru-Guzik, 2020, "Self-referencing embedded strings (SELFIES): A 100% robust molecular string representation", Machine Learning: Science and Technology 1, 045024), not re-read. The form tested is `selfies` 2.2.0 `encoder`; a molecule whose conversion fails is skipped and counted.

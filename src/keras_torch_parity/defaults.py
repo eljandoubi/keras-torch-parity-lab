@@ -17,6 +17,9 @@ from .tf_model import signature_default
 
 PROBE_WIDTH = 512
 PROBE_VOCAB = 2000
+PROBE_LR = 0.1
+TORCH_GELU = {"none": "exact (erf)", "tanh": "tanh"}
+KERAS_GELU = {False: "exact (erf)", True: "tanh"}
 
 
 def torch_optimizer_defaults() -> dict[str, Any]:
@@ -29,6 +32,96 @@ def keras_optimizer_defaults() -> dict[str, Any]:
     """Every constructor default of keras.optimizers.AdamW."""
     parameters = inspect.signature(keras.optimizers.AdamW.__init__).parameters
     return {k: v.default for k, v in parameters.items() if v.default is not v.empty}
+
+
+def _init_call(method: Any, tensor: str) -> str:
+    """First torch init call on one tensor in a method, written name(arguments)."""
+    pattern = rf"(\w+_)\({re.escape(tensor)}(?:, (.*))?\)$"
+    found = re.search(pattern, inspect.getsource(method), re.MULTILINE)
+    if found is None:
+        raise ValueError(f"no init call on {tensor} in {method.__qualname__}")
+    return f"{found[1]}({found[2] or ''})"
+
+
+def torch_initialisers() -> dict[str, str]:
+    """Init call on each torch tensor of the table, read from the reset methods."""
+    linear = nn.Linear.reset_parameters
+    attention = nn.MultiheadAttention._reset_parameters
+    return {
+        "linear.kernel": _init_call(linear, "self.weight"),
+        "linear.bias": _init_call(linear, "self.bias"),
+        "attention.in_proj": _init_call(attention, "self.in_proj_weight"),
+        "attention.bias": _init_call(attention, "self.in_proj_bias"),
+        "embedding": _init_call(nn.Embedding.reset_parameters, "self.weight"),
+    }
+
+
+def keras_initialisers() -> dict[str, str]:
+    """Default initialiser of each Keras tensor of the table, from the signatures."""
+    dense = keras.layers.Dense.__init__
+    attention = keras.layers.MultiHeadAttention.__init__
+    embedding = keras.layers.Embedding.__init__
+    return {
+        "dense.kernel": signature_default(dense, "kernel_initializer"),
+        "dense.bias": signature_default(dense, "bias_initializer"),
+        "attention.kernel": signature_default(attention, "kernel_initializer"),
+        "attention.bias": signature_default(attention, "bias_initializer"),
+        "embedding": signature_default(embedding, "embeddings_initializer"),
+    }
+
+
+def _derived(form: str, found: str, derived_for: str) -> str:
+    """A closed form with the initialiser it was derived for, refused for another."""
+    if found != derived_for:
+        raise ValueError(f"{form} holds for {derived_for}, the default is {found}")
+    name = found.split("(")[0]
+    return form if form == name else f"{form} ({name})"
+
+
+def initialisation_cells() -> dict[str, tuple[str, str]]:
+    """PyTorch and Keras cells of rows D2 to D6, from the initialisers read."""
+    t, k = torch_initialisers(), keras_initialisers()
+    kaiming = "kaiming_uniform_(a=math.sqrt(5))"
+    fan_in = "U(-b, b), b = 1/sqrt(fan_in)"
+    glorot = "U(-b, b), b = sqrt(6/(fan_in+fan_out))"
+    in_proj = _derived(
+        "U(-b, b), b = sqrt(6/(4d))", t["attention.in_proj"], "xavier_uniform_()"
+    )
+    t_zero = _derived("0", t["attention.bias"], "constant_(0.0)")
+    k_kernel = _derived(
+        "U(-b, b), b = sqrt(6/(2d))", k["attention.kernel"], "glorot_uniform"
+    )
+    k_zero = _derived("zeros", k["attention.bias"], "zeros")
+    mean = signature_default(nn.init.normal_, "mean")
+    std = signature_default(nn.init.normal_, "std")
+    layer = keras.layers.Embedding(PROBE_VOCAB, PROBE_WIDTH)
+    bounds = layer.embeddings_initializer.get_config()
+    return {
+        "D2": (
+            _derived(fan_in, t["linear.kernel"], kaiming),
+            _derived(glorot, k["dense.kernel"], "glorot_uniform"),
+        ),
+        "D3": (
+            _derived(fan_in, t["linear.bias"], "uniform_(-bound, bound)"),
+            _derived("zeros", k["dense.bias"], "zeros"),
+        ),
+        "D4": (
+            f"in {in_proj}; out as Linear, b = 1/sqrt(d); biases {t_zero}",
+            f"all four {k_kernel}; biases {k_zero}",
+        ),
+        "D5": (
+            _derived(
+                f"normal, mean {mean:g}, std {std:g}", t["embedding"], "normal_()"
+            ),
+            f"U({bounds['minval']:g}, {bounds['maxval']:g}) ({k['embedding']})",
+        ),
+        "D6": (
+            _derived("as Linear, b = 1/sqrt(d)", t["linear.kernel"], kaiming),
+            _derived(
+                "as Dense, b = sqrt(6/(d+vocab))", k["dense.kernel"], "glorot_uniform"
+            ),
+        ),
+    }
 
 
 def _stats(values: np.ndarray) -> dict[str, float]:
@@ -118,32 +211,48 @@ def one_step(
     return {"torch": float(param.item()), "keras": float(variable.numpy()[0])}
 
 
-def zero_gradient_step(width: int = 3) -> dict[str, list[float]]:
-    """Each library's own decay on a bias and a kernel when the gradient is zero."""
-    lr = 0.1
-    dense = keras.layers.Dense(width)
-    dense.build((None, width))
-    linear = nn.Linear(width, width)
+def zero_gradient_step(width: int = 3) -> dict[str, dict[str, float]]:
+    """Mean of each kind of weight after one AdamW step from 1 with a zero gradient."""
+    kinds = ("kernel", "bias", "LayerNorm scale", "LayerNorm offset", "embedding")
+    t_linear, t_norm = nn.Linear(width, width), nn.LayerNorm(width)
+    t_embedding = nn.Embedding(width, width)
+    k_dense, k_norm = keras.layers.Dense(width), keras.layers.LayerNormalization()
+    k_embedding = keras.layers.Embedding(width, width)
+    k_dense.build((None, width))
+    k_norm.build((None, width))
+    k_embedding.build((None,))
+    params = (t_linear.weight, t_linear.bias, t_norm.weight, t_norm.bias)
+    params += (t_embedding.weight,)
+    variables = (k_dense.kernel, k_dense.bias, k_norm.gamma, k_norm.beta)
+    variables += (k_embedding.embeddings,)
     with torch.no_grad():
-        linear.weight.fill_(1.0)
-        linear.bias.fill_(1.0)
-    for variable in dense.trainable_variables:
+        for p in params:
+            p.fill_(1.0)
+            p.grad = torch.zeros_like(p)
+    torch.optim.AdamW(params, lr=PROBE_LR).step()
+    for variable in variables:
         variable.assign(np.ones(variable.shape, dtype="float32"))
-    for p in linear.parameters():
-        p.grad = torch.zeros_like(p)
-    torch.optim.AdamW(linear.parameters(), lr=lr).step()
-    optimizer = keras.optimizers.AdamW(learning_rate=lr)
-    zeros = [tf.zeros(v.shape) for v in dense.trainable_variables]
-    optimizer.apply(zeros, dense.trainable_variables)
+    zeros = [tf.zeros(v.shape) for v in variables]
+    keras.optimizers.AdamW(learning_rate=PROBE_LR).apply(zeros, list(variables))
     return {
-        "torch": [float(p.detach().mean()) for p in (linear.weight, linear.bias)],
-        "keras": [float(v.numpy().mean()) for v in (dense.kernel, dense.bias)],
+        "torch": {
+            k: float(p.detach().mean()) for k, p in zip(kinds, params, strict=True)
+        },
+        "keras": {
+            k: float(v.numpy().mean()) for k, v in zip(kinds, variables, strict=True)
+        },
     }
+
+
+def _decayed(means: dict[str, float]) -> str:
+    """The kinds of weight that a zero-gradient AdamW step moved below their start."""
+    moved = [kind for kind, value in means.items() if value < 1.0]
+    return ", ".join(moved) if moved else "none"
 
 
 def embedding_steps(repeats: tuple[int, ...] = (1, 2, 4)) -> dict[str, list[Any]]:
     """Embedding weight after one Adam step from zero, when its id occurs n times."""
-    lr, eps = 0.1, 1e-8
+    lr, eps = PROBE_LR, 1e-8
     moved: dict[str, list[Any]] = {"repeats": list(repeats), "torch": [], "keras": []}
     for n in repeats:
         layer = nn.Embedding(2, 1)
@@ -161,6 +270,16 @@ def embedding_steps(repeats: tuple[int, ...] = (1, 2, 4)) -> dict[str, list[Any]
         keras.optimizers.Adam(learning_rate=lr, epsilon=eps).apply(grads, variables)
         moved["keras"].append(float(embedding.embeddings.numpy()[0, 0]))
     return moved
+
+
+def _growth(steps: list[float], repeats: list[int], lr: float) -> str:
+    """How the first Adam step of an embedding row grows with the count n of its id."""
+    if all(abs(abs(s) - lr) < 1e-4 for s in steps):
+        return "lr, whatever n"
+    pairs = zip(steps, repeats, strict=True)
+    if all(abs(abs(s) - lr * math.sqrt(n)) < 1e-4 for s, n in pairs):
+        return "lr times sqrt(n)"
+    return "steps " + ", ".join(f"{s:.4f}" for s in steps)
 
 
 def _mask_constants() -> dict[str, float | None]:
@@ -260,7 +379,17 @@ def source_checks() -> dict[str, bool]:
             'result_type(padded_logits.dtype, "float32")'
             in inspect.getsource(keras_tf_nn._dot_product_attention_xla)
         ),
+        "torch attention softmax has no dtype, so it keeps the dtype of the scores": (
+            "attn_weight = torch.softmax(attn_weight, dim=-1)" in inspect.getsource(F)
+        ),
     }
+
+
+def _quoted(text: str, checks: dict[str, bool], statement: str) -> str:
+    """Text of a cell that rests on a statement about the source, refused if false."""
+    if not checks[statement]:
+        raise ValueError(f"the installed source no longer shows that {statement}")
+    return text
 
 
 def _text(value: Any) -> str:
@@ -280,58 +409,75 @@ def _row(row_id, item, torch_value, keras_value, same, stage="") -> dict[str, An
     }
 
 
+def _compared(row_id, item, cells: tuple[str, str], stage="") -> dict[str, Any]:
+    """A row whose two cells were read or derived from each library."""
+    return _row(row_id, item, *cells, cells[0] == cells[1], stage)
+
+
 def read_defaults() -> dict[str, Any]:
     """The defaults table with the measurements and source checks behind it."""
     t_opt, k_opt = torch_optimizer_defaults(), keras_optimizer_defaults()
+    checks = source_checks()
+    cells = initialisation_cells()
     t_eps = signature_default(nn.LayerNorm.__init__, "eps")
     k_eps = signature_default(keras.layers.LayerNormalization.__init__, "epsilon")
-    t_gelu = signature_default(nn.GELU.__init__, "approximate")
-    k_gelu = signature_default(keras.activations.gelu, "approximate")
+    t_gelu = TORCH_GELU[signature_default(nn.GELU.__init__, "approximate")]
+    k_gelu = KERAS_GELU[signature_default(keras.activations.gelu, "approximate")]
+    ops_gelu = KERAS_GELU[signature_default(keras.ops.gelu, "approximate")]
     t_drop = signature_default(nn.MultiheadAttention.__init__, "dropout")
     k_drop = signature_default(keras.layers.MultiHeadAttention.__init__, "dropout")
     constants = _mask_constants()
     fused, layer = constants["keras_fused_attention"], constants["keras_softmax_layer"]
     step = one_step()
     embedding = embedding_steps()
-    embedding_same = all(
-        abs(a - b) < 1e-4
-        for a, b in zip(embedding["torch"], embedding["keras"], strict=True)
+    zero = zero_gradient_step()
+    t_decay = _quoted(
+        "yes",
+        checks,
+        "torch weight decay multiplies the weight by 1 - lr * weight_decay",
     )
+    k_decay = _quoted(
+        "yes",
+        checks,
+        "keras weight decay subtracts variable * wd * lr before the update",
+    )
+    t_epsilon = _quoted(
+        "added after the bias correction of v",
+        checks,
+        "torch epsilon is added after the second moment bias correction",
+    )
+    k_epsilon = _quoted(
+        "added to sqrt(v) before the step size correction",
+        checks,
+        "keras epsilon is added to sqrt(v) before the step size correction",
+    )
+    t_placement = _quoted(
+        "on the softmax output",
+        checks,
+        "torch applies attention dropout to the softmax output",
+    )
+    k_placement = _quoted(
+        "on the softmax output",
+        checks,
+        "keras applies attention dropout after the softmax",
+    )
+    t_softmax = _quoted(
+        "float32",
+        checks,
+        "torch attention softmax has no dtype, so it keeps the dtype of the scores",
+    )
+    k_softmax = _quoted(
+        "float32", checks, "keras fused attention softmax runs in at least float32"
+    )
+    t_mask = _quoted("-inf", checks, "torch attention mask becomes minus infinity")
+    repeats = embedding["repeats"]
     rows = [
         _row("D1", "LayerNorm epsilon", t_eps, k_eps, t_eps == k_eps, "K1"),
-        _row(
-            "D2",
-            "Dense or Linear kernel",
-            "U(-b, b), b = 1/sqrt(fan_in)",
-            "U(-b, b), b = sqrt(6/(fan_in+fan_out))",
-            False,
-            "K2",
-        ),
-        _row(
-            "D3",
-            "Dense or Linear bias",
-            "U(-b, b), b = 1/sqrt(fan_in)",
-            "zeros",
-            False,
-            "K2",
-        ),
-        _row(
-            "D4",
-            "Attention projections",
-            "in U(-b, b), b = sqrt(6/(4d)); out U(-b, b), b = 1/sqrt(d); biases 0",
-            "all four U(-b, b), b = sqrt(6/(2d)); biases 0",
-            False,
-            "K2",
-        ),
-        _row("D5", "Embedding", "normal, mean 0, std 1", "U(-0.05, 0.05)", False, "K3"),
-        _row(
-            "D6",
-            "Output layer",
-            "as Linear, b = 1/sqrt(d)",
-            "as Dense, b = sqrt(6/(d+vocab))",
-            False,
-            "K4",
-        ),
+        _compared("D2", "Dense or Linear kernel", cells["D2"], "K2"),
+        _compared("D3", "Dense or Linear bias", cells["D3"], "K2"),
+        _compared("D4", "Attention projections", cells["D4"], "K2"),
+        _compared("D5", "Embedding", cells["D5"], "K3"),
+        _compared("D6", "Output layer", cells["D6"], "K4"),
         _row(
             "D7",
             "Adam epsilon",
@@ -347,13 +493,7 @@ def read_defaults() -> dict[str, Any]:
             (k_opt["beta_1"], k_opt["beta_2"]),
             tuple(t_opt["betas"]) == (k_opt["beta_1"], k_opt["beta_2"]),
         ),
-        _row(
-            "D9",
-            "Where epsilon enters",
-            "added after the bias correction of v",
-            "added to sqrt(v) before the step size correction",
-            False,
-        ),
+        _compared("D9", "Where epsilon enters", (t_epsilon, k_epsilon)),
         _row(
             "D10",
             "AdamW weight decay",
@@ -362,37 +502,29 @@ def read_defaults() -> dict[str, Any]:
             t_opt["weight_decay"] == k_opt["weight_decay"],
             "K6",
         ),
-        _row("D11", "Decay decoupled from the gradient", "yes", "yes", True),
-        _row("D12", "Decay scaled by the learning rate", "yes", "yes", True),
-        _row("D13", "Variables that decay", "all parameters", "all variables", True),
+        _compared("D11", "Decay decoupled from the gradient", (t_decay, k_decay)),
+        _compared("D12", "Decay scaled by the learning rate", (t_decay, k_decay)),
+        _compared(
+            "D13",
+            "Variables that decay",
+            (_decayed(zero["torch"]), _decayed(zero["keras"])),
+        ),
         _row(
             "D14",
-            "GELU form",
-            "exact (erf)",
-            "exact (erf)",
-            t_gelu == "none" and k_gelu is False,
+            "GELU form of nn.GELU and keras.activations.gelu",
+            t_gelu,
+            f"{k_gelu}; {ops_gelu} in keras.ops.gelu",
+            t_gelu == k_gelu,
         ),
         _row("D15", "Attention dropout rate", t_drop, k_drop, t_drop == k_drop),
-        _row(
-            "D16",
-            "Attention dropout placement",
-            "on the softmax output",
-            "on the softmax output",
-            True,
-        ),
-        _row(
+        _compared("D16", "Attention dropout placement", (t_placement, k_placement)),
+        _compared(
             "D17",
             "Attention mask constant",
-            "-inf",
-            f"{fused:.4e} fused, {layer:g} Softmax layer",
-            False,
+            (t_mask, f"{fused:.4e} fused, {layer:g} Softmax layer"),
         ),
-        _row(
-            "D18",
-            "Softmax precision for float32 scores",
-            "float32",
-            "float32",
-            True,
+        _compared(
+            "D18", "Softmax precision for float32 scores", (t_softmax, k_softmax)
         ),
         _row(
             "D19",
@@ -401,12 +533,13 @@ def read_defaults() -> dict[str, Any]:
             k_opt["learning_rate"],
             t_opt["lr"] == k_opt["learning_rate"],
         ),
-        _row(
+        _compared(
             "D20",
             "First Adam step of an embedding row whose id occurs n times in a batch",
-            "lr, whatever n",
-            "lr times sqrt(n)",
-            embedding_same,
+            (
+                _growth(embedding["torch"], repeats, PROBE_LR),
+                _growth(embedding["keras"], repeats, PROBE_LR),
+            ),
             "K7",
         ),
     ]
@@ -416,6 +549,6 @@ def read_defaults() -> dict[str, Any]:
         "initialisation_closed_forms": closed_forms(),
         "one_adam_step_from_2_with_gradient_1_lr_0.1_eps_0.5": step,
         "embedding_adam_step_from_zero_lr_0.1_ids_1_2_4": embedding,
-        "zero_gradient_step_kernel_bias_mean": zero_gradient_step(),
-        "source_checks": source_checks(),
+        "zero_gradient_step_mean_by_weight": zero,
+        "source_checks": checks,
     }

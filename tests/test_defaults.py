@@ -3,14 +3,19 @@ import math
 import pytest
 
 from keras_torch_parity.defaults import (
+    _derived,
+    _growth,
     _mask_constants,
+    _quoted,
     closed_forms,
     embedding_steps,
+    keras_initialisers,
     keras_optimizer_defaults,
     one_step,
     read_defaults,
     sample_initialisations,
     source_checks,
+    torch_initialisers,
     torch_optimizer_defaults,
     zero_gradient_step,
 )
@@ -50,6 +55,83 @@ def test_layer_and_activation_defaults_in_the_table(table):
     assert by_id["D14"]["same"] and by_id["D15"]["same"] and by_id["D19"]["same"]
     assert by_id["D15"]["torch"] == by_id["D15"]["keras"] == "0"
     assert by_id["D8"]["same"]
+
+
+def test_default_initialisers_read_from_both_libraries():
+    # Keras documents glorot_uniform and zeros for Dense and MultiHeadAttention and
+    # uniform for Embedding; torch resets Linear with kaiming_uniform_(a=sqrt(5)).
+    assert keras_initialisers() == {
+        "dense.kernel": "glorot_uniform",
+        "dense.bias": "zeros",
+        "attention.kernel": "glorot_uniform",
+        "attention.bias": "zeros",
+        "embedding": "uniform",
+    }
+    assert torch_initialisers() == {
+        "linear.kernel": "kaiming_uniform_(a=math.sqrt(5))",
+        "linear.bias": "uniform_(-bound, bound)",
+        "attention.in_proj": "xavier_uniform_()",
+        "attention.bias": "constant_(0.0)",
+        "embedding": "normal_()",
+    }
+
+
+def test_initialisation_rows_name_the_initialiser_behind_each_closed_form(table):
+    by_id = {row["id"]: row for row in table["rows"]}
+    assert by_id["D2"]["torch"] == "U(-b, b), b = 1/sqrt(fan_in) (kaiming_uniform_)"
+    assert by_id["D2"]["keras"] == (
+        "U(-b, b), b = sqrt(6/(fan_in+fan_out)) (glorot_uniform)"
+    )
+    assert by_id["D3"]["keras"] == "zeros"
+    # torch.nn.Embedding draws from N(0, 1); keras uniform is U(-0.05, 0.05).
+    assert by_id["D5"]["torch"] == "normal, mean 0, std 1 (normal_)"
+    assert by_id["D5"]["keras"] == "U(-0.05, 0.05) (uniform)"
+    assert by_id["D6"]["keras"] == "as Dense, b = sqrt(6/(d+vocab)) (glorot_uniform)"
+    assert not any(by_id[i]["same"] for i in ("D2", "D3", "D4", "D5", "D6"))
+
+
+def test_gelu_row_names_the_entry_points_and_the_default_of_keras_ops(table):
+    # keras.activations.gelu has approximate=False, keras.ops.gelu approximate=True.
+    gelu = {row["id"]: row for row in table["rows"]}["D14"]
+    assert gelu["item"] == "GELU form of nn.GELU and keras.activations.gelu"
+    assert gelu["torch"] == "exact (erf)"
+    assert gelu["keras"] == "exact (erf); tanh in keras.ops.gelu"
+    assert gelu["same"]
+
+
+def test_rows_that_rest_on_the_source_or_on_a_measurement(table):
+    by_id = {row["id"]: row for row in table["rows"]}
+    for row_id in ("D11", "D12"):
+        assert (by_id[row_id]["torch"], by_id[row_id]["keras"]) == ("yes", "yes")
+    assert (
+        by_id["D13"]["torch"]
+        == by_id["D13"]["keras"]
+        == ("kernel, bias, LayerNorm scale, LayerNorm offset, embedding")
+    )
+    assert by_id["D16"]["same"] and by_id["D18"]["same"] and by_id["D13"]["same"]
+    assert by_id["D18"]["torch"] == by_id["D18"]["keras"] == "float32"
+    assert not by_id["D9"]["same"] and by_id["D17"]["torch"] == "-inf"
+    assert (by_id["D20"]["torch"], by_id["D20"]["keras"]) == (
+        "lr, whatever n",
+        "lr times sqrt(n)",
+    )
+
+
+def test_a_cell_is_refused_when_the_reading_behind_it_fails():
+    assert _derived("zeros", "zeros", "zeros") == "zeros"
+    assert _derived("U(-b, b)", "normal_()", "normal_()") == "U(-b, b) (normal_)"
+    with pytest.raises(ValueError, match="he_uniform"):
+        _derived("U(-b, b)", "he_uniform", "glorot_uniform")
+    assert _quoted("yes", {"a statement": True}, "a statement") == "yes"
+    with pytest.raises(ValueError, match="a statement"):
+        _quoted("yes", {"a statement": False}, "a statement")
+
+
+def test_growth_of_the_first_embedding_step_by_hand():
+    # With lr 0.1: steps of 0.1 for every n, or 0.1 * sqrt(n) for n = 1, 2, 4.
+    assert _growth([-0.1, -0.1, -0.1], [1, 2, 4], 0.1) == "lr, whatever n"
+    assert _growth([-0.1, -0.141421, -0.2], [1, 2, 4], 0.1) == "lr times sqrt(n)"
+    assert _growth([-0.1, -0.3], [1, 2], 0.1) == "steps -0.1000, -0.3000"
 
 
 def test_stages_follow_the_table_order_and_only_mark_rows_that_differ(table):
@@ -111,11 +193,17 @@ def test_first_adam_step_places_epsilon_as_each_library_does():
     )
 
 
-def test_weight_decay_is_decoupled_scaled_by_the_rate_and_covers_bias_and_kernel():
+def test_weight_decay_is_decoupled_scaled_by_the_rate_and_covers_every_weight():
     # Zero gradient, start 1, lr 0.1: weight 1 - lr * decay with each default decay.
     moved = zero_gradient_step()
-    assert moved["torch"] == pytest.approx([1 - 0.1 * 0.01] * 2, abs=1e-6)
-    assert moved["keras"] == pytest.approx([1 - 0.1 * 0.004] * 2, abs=1e-6)
+    kinds = ["kernel", "bias", "LayerNorm scale", "LayerNorm offset", "embedding"]
+    assert list(moved["torch"]) == list(moved["keras"]) == kinds
+    assert list(moved["torch"].values()) == pytest.approx(
+        [1 - 0.1 * 0.01] * 5, abs=1e-6
+    )
+    assert list(moved["keras"].values()) == pytest.approx(
+        [1 - 0.1 * 0.004] * 5, abs=1e-6
+    )
 
 
 def test_mask_constants_of_keras():

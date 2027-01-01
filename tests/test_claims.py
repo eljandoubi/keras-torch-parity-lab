@@ -52,6 +52,12 @@ def test_the_single_changes_sort_as_the_cause_paragraph_says():
     assert largest["softmax_float64"] < tolerance
 
 
+def test_the_gelu_the_models_call_is_exact_and_keras_ops_defaults_to_tanh():
+    rows = {row["id"]: row for row in read_json(RESULTS / "defaults.json")["rows"]}
+    assert rows["D14"]["same"] and rows["D14"]["torch"] == "exact (erf)"
+    assert rows["D14"]["keras"] == "exact (erf); tanh in keras.ops.gelu"
+
+
 def test_there_are_ten_stages_and_their_batches_are_equal_for_every_seed():
     assert len(STAGES) == 10
     assert all(RECIPE["batch_digests_equal_by_seed"].values())

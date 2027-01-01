@@ -135,10 +135,10 @@
     {
       "id": "D2",
       "item": "Dense or Linear kernel",
-      "keras": "U(-b, b), b = sqrt(6/(fan_in+fan_out))",
+      "keras": "U(-b, b), b = sqrt(6/(fan_in+fan_out)) (glorot_uniform)",
       "same": false,
       "stage": "K2",
-      "torch": "U(-b, b), b = 1/sqrt(fan_in)"
+      "torch": "U(-b, b), b = 1/sqrt(fan_in) (kaiming_uniform_)"
     },
     {
       "id": "D3",
@@ -146,31 +146,31 @@
       "keras": "zeros",
       "same": false,
       "stage": "K2",
-      "torch": "U(-b, b), b = 1/sqrt(fan_in)"
+      "torch": "U(-b, b), b = 1/sqrt(fan_in) (uniform_)"
     },
     {
       "id": "D4",
       "item": "Attention projections",
-      "keras": "all four U(-b, b), b = sqrt(6/(2d)); biases 0",
+      "keras": "all four U(-b, b), b = sqrt(6/(2d)) (glorot_uniform); biases zeros",
       "same": false,
       "stage": "K2",
-      "torch": "in U(-b, b), b = sqrt(6/(4d)); out U(-b, b), b = 1/sqrt(d); biases 0"
+      "torch": "in U(-b, b), b = sqrt(6/(4d)) (xavier_uniform_); out as Linear, b = 1/sqrt(d); biases 0 (constant_)"
     },
     {
       "id": "D5",
       "item": "Embedding",
-      "keras": "U(-0.05, 0.05)",
+      "keras": "U(-0.05, 0.05) (uniform)",
       "same": false,
       "stage": "K3",
-      "torch": "normal, mean 0, std 1"
+      "torch": "normal, mean 0, std 1 (normal_)"
     },
     {
       "id": "D6",
       "item": "Output layer",
-      "keras": "as Dense, b = sqrt(6/(d+vocab))",
+      "keras": "as Dense, b = sqrt(6/(d+vocab)) (glorot_uniform)",
       "same": false,
       "stage": "K4",
-      "torch": "as Linear, b = 1/sqrt(d)"
+      "torch": "as Linear, b = 1/sqrt(d) (kaiming_uniform_)"
     },
     {
       "id": "D7",
@@ -223,15 +223,15 @@
     {
       "id": "D13",
       "item": "Variables that decay",
-      "keras": "all variables",
+      "keras": "kernel, bias, LayerNorm scale, LayerNorm offset, embedding",
       "same": true,
       "stage": "",
-      "torch": "all parameters"
+      "torch": "kernel, bias, LayerNorm scale, LayerNorm offset, embedding"
     },
     {
       "id": "D14",
-      "item": "GELU form",
-      "keras": "exact (erf)",
+      "item": "GELU form of nn.GELU and keras.activations.gelu",
+      "keras": "exact (erf); tanh in keras.ops.gelu",
       "same": true,
       "stage": "",
       "torch": "exact (erf)"
@@ -301,6 +301,7 @@
     "torch attention biases are zero": true,
     "torch attention input projection is xavier_uniform_": true,
     "torch attention mask becomes minus infinity": true,
+    "torch attention softmax has no dtype, so it keeps the dtype of the scores": true,
     "torch epsilon is added after the second moment bias correction": true,
     "torch weight decay multiplies the weight by 1 - lr * weight_decay": true
   },
@@ -313,14 +314,20 @@
     "tensorflow": "2.22.1",
     "torch": "2.16.0"
   },
-  "zero_gradient_step_kernel_bias_mean": {
-    "keras": [
-      0.9995999932289124,
-      0.9995999932289124
-    ],
-    "torch": [
-      0.9990000128746033,
-      0.9990000128746033
-    ]
+  "zero_gradient_step_mean_by_weight": {
+    "keras": {
+      "LayerNorm offset": 0.9995999932289124,
+      "LayerNorm scale": 0.9995999932289124,
+      "bias": 0.9995999932289124,
+      "embedding": 0.9995999932289124,
+      "kernel": 0.9995999932289124
+    },
+    "torch": {
+      "LayerNorm offset": 0.9990000128746033,
+      "LayerNorm scale": 0.9990000128746033,
+      "bias": 0.9990000128746033,
+      "embedding": 0.9990000128746033,
+      "kernel": 0.9990000128746033
+    }
   }
 }
