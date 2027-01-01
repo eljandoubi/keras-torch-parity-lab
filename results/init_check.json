@@ -1,0 +1,646 @@
+{
+  "constant_tensors": 34,
+  "constants_equal": true,
+  "large_tensors": 27,
+  "min_entries": 8000,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "stage": "K7",
+  "tensors": {
+    "blocks.0.attn.key.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.attn.key.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.005275845527649,
+        1.003137230873108,
+        1.0019069910049438
+      ]
+    },
+    "blocks.0.attn.output.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.attn.output.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0073381662368774,
+        1.0016950368881226,
+        1.0002042055130005
+      ]
+    },
+    "blocks.0.attn.query.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.attn.query.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9995127320289612,
+        1.0005208253860474,
+        1.0030118227005005
+      ]
+    },
+    "blocks.0.attn.value.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.attn.value.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0000171661376953,
+        1.0036983489990234,
+        0.9987193942070007
+      ]
+    },
+    "blocks.0.fc1.bias": {
+      "constant_equal": [],
+      "entries": 512,
+      "ratios": [
+        1.0183418989181519,
+        1.010824203491211,
+        1.0036438703536987
+      ]
+    },
+    "blocks.0.fc1.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        0.9958693981170654,
+        1.0002446174621582,
+        0.9996971487998962
+      ]
+    },
+    "blocks.0.fc2.bias": {
+      "constant_equal": [],
+      "entries": 128,
+      "ratios": [
+        1.0290659666061401,
+        1.050707459449768,
+        1.024767279624939
+      ]
+    },
+    "blocks.0.fc2.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.000731348991394,
+        1.0006474256515503,
+        0.9980980157852173
+      ]
+    },
+    "blocks.0.ln1.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.ln1.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.ln2.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.0.ln2.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.attn.key.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.attn.key.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.998572587966919,
+        0.9957435131072998,
+        1.001531958580017
+      ]
+    },
+    "blocks.1.attn.output.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.attn.output.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.997567892074585,
+        1.0043960809707642,
+        0.9939244985580444
+      ]
+    },
+    "blocks.1.attn.query.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.attn.query.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0054655075073242,
+        1.0059313774108887,
+        0.9965090751647949
+      ]
+    },
+    "blocks.1.attn.value.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.attn.value.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0065747499465942,
+        0.9908822178840637,
+        0.9953595995903015
+      ]
+    },
+    "blocks.1.fc1.bias": {
+      "constant_equal": [],
+      "entries": 512,
+      "ratios": [
+        0.9868094325065613,
+        0.9938910007476807,
+        0.9560932517051697
+      ]
+    },
+    "blocks.1.fc1.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.0014917850494385,
+        1.0032209157943726,
+        1.0017327070236206
+      ]
+    },
+    "blocks.1.fc2.bias": {
+      "constant_equal": [],
+      "entries": 128,
+      "ratios": [
+        1.020988941192627,
+        0.9663127064704895,
+        1.0185432434082031
+      ]
+    },
+    "blocks.1.fc2.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        0.9992907047271729,
+        1.0008972883224487,
+        0.9985554814338684
+      ]
+    },
+    "blocks.1.ln1.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.ln1.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.ln2.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.1.ln2.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.attn.key.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.attn.key.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9940326809883118,
+        1.0054975748062134,
+        1.001607060432434
+      ]
+    },
+    "blocks.2.attn.output.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.attn.output.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9966906309127808,
+        1.0039962530136108,
+        0.9968888163566589
+      ]
+    },
+    "blocks.2.attn.query.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.attn.query.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9956026077270508,
+        0.9967621564865112,
+        0.9978490471839905
+      ]
+    },
+    "blocks.2.attn.value.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.attn.value.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0115160942077637,
+        0.9914316534996033,
+        0.9875373244285583
+      ]
+    },
+    "blocks.2.fc1.bias": {
+      "constant_equal": [],
+      "entries": 512,
+      "ratios": [
+        0.9847109317779541,
+        1.0234522819519043,
+        1.0438895225524902
+      ]
+    },
+    "blocks.2.fc1.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.000281572341919,
+        1.0019813776016235,
+        0.9958993792533875
+      ]
+    },
+    "blocks.2.fc2.bias": {
+      "constant_equal": [],
+      "entries": 128,
+      "ratios": [
+        1.0785813331604004,
+        1.0284684896469116,
+        1.0778645277023315
+      ]
+    },
+    "blocks.2.fc2.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.002016544342041,
+        1.0020952224731445,
+        1.0022953748703003
+      ]
+    },
+    "blocks.2.ln1.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.ln1.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.ln2.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.2.ln2.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.attn.key.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.attn.key.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        1.0062185525894165,
+        0.9964171051979065,
+        0.9963217973709106
+      ]
+    },
+    "blocks.3.attn.output.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.attn.output.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9965343475341797,
+        1.0008379220962524,
+        0.9987064599990845
+      ]
+    },
+    "blocks.3.attn.query.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.attn.query.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9937073588371277,
+        1.0096036195755005,
+        1.00445556640625
+      ]
+    },
+    "blocks.3.attn.value.bias": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.attn.value.kernel": {
+      "constant_equal": [],
+      "entries": 16384,
+      "ratios": [
+        0.9988337755203247,
+        1.0008419752120972,
+        1.001399040222168
+      ]
+    },
+    "blocks.3.fc1.bias": {
+      "constant_equal": [],
+      "entries": 512,
+      "ratios": [
+        0.9539839625358582,
+        1.0442039966583252,
+        0.9827108979225159
+      ]
+    },
+    "blocks.3.fc1.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.0014728307724,
+        0.99861741065979,
+        0.9981180429458618
+      ]
+    },
+    "blocks.3.fc2.bias": {
+      "constant_equal": [],
+      "entries": 128,
+      "ratios": [
+        0.9863882064819336,
+        0.9827489852905273,
+        0.8985038995742798
+      ]
+    },
+    "blocks.3.fc2.kernel": {
+      "constant_equal": [],
+      "entries": 65536,
+      "ratios": [
+        1.00137197971344,
+        1.0011752843856812,
+        0.999171793460846
+      ]
+    },
+    "blocks.3.ln1.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.ln1.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.ln2.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "blocks.3.ln2.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "head.bias": {
+      "constant_equal": [],
+      "entries": 81,
+      "ratios": [
+        0.9688923358917236,
+        1.016575813293457,
+        1.071801781654358
+      ]
+    },
+    "head.kernel": {
+      "constant_equal": [],
+      "entries": 10368,
+      "ratios": [
+        0.9974595308303833,
+        1.0033563375473022,
+        1.0050134658813477
+      ]
+    },
+    "ln_f.beta": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "ln_f.gamma": {
+      "constant_equal": [
+        true,
+        true,
+        true
+      ],
+      "entries": 128,
+      "ratios": []
+    },
+    "pos_emb.embeddings": {
+      "constant_equal": [],
+      "entries": 8192,
+      "ratios": [
+        0.9816271662712097,
+        0.9912195801734924,
+        0.988344132900238
+      ]
+    },
+    "tok_emb.embeddings": {
+      "constant_equal": [],
+      "entries": 10368,
+      "ratios": [
+        1.0082727670669556,
+        0.9969490766525269,
+        1.0040994882583618
+      ]
+    }
+  },
+  "worst_large_deviation": 0.018372833728790283,
+  "worst_large_tensor": "pos_emb.embeddings"
+}
