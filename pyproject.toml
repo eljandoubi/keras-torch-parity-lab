@@ -7,7 +7,7 @@ name = "keras-torch-parity-lab"
 version = "0.1.0"
 description = "A measured parity study of one small Transformer in Keras 3 (TensorFlow) and PyTorch"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "AbdelKarim ELJANDOUBI" }]

@@ -163,7 +163,7 @@ python scripts/report.py
 pytest -q
 ```
 
-`constraints.txt` pins the versions behind the numbers: Python 3.12, torch 2.16.0, tensorflow 2.22.1, keras 3.16.0. `run_recipe.py` keeps a run file under `results/runs/` only when it was made with the same steps, evaluation steps and library versions, and it stops on a file made otherwise or cut short unless `--overwrite` is given. `summarise_recipe.py` stops when the run files disagree on those settings.
+The numbers were measured on Python 3.12, and `constraints.txt` pins the Python packages behind them, among them torch 2.16.0, tensorflow 2.22.1 (`tensorflow-cpu` on Linux), keras 3.16.0 and numpy 2.5.5. Python 3.11 is not supported: numpy 2.5.5 needs Python 3.12, TensorFlow 2.22.1 needs a numpy below 2.6, and the numpy that would match on 3.11 was not tested. `run_recipe.py` keeps a run file under `results/runs/` only when it was made with the same steps, evaluation steps and library versions, and it stops on a file made otherwise or cut short unless `--overwrite` is given. `summarise_recipe.py` stops when the run files disagree on those settings.
 
 ## Protocol
 
@@ -231,7 +231,7 @@ The data file is `models/zinc_properties/250k_rndm_zinc_drugs_clean_3.csv` of th
 - The stages are cumulative and follow the order of the defaults table. Another order would give other shares, and two defaults that interact, K2 and K3 here, cannot be separated by it.
 - The papers marked "not re-read" in the method notes were not opened, and the ZINC terms of use were not read.
 - The timings come from one laptop CPU (arm64, 10 logical CPUs) that other processes were using; the load is in the table. TensorFlow was held to 4 intra-op and 2 inter-op threads and PyTorch to 4 threads, and each configuration got 3 warm-up calls and 30 timed calls. The timings are relative to PyTorch eager and are not a benchmark; other thread limits or another machine would change them.
-- `constraints.txt` pins the versions behind the numbers and the CI file installs them, but the CI has not run, because nothing from this folder was pushed. The defaults table and its source checks describe torch 2.16.0, tensorflow 2.22.1 and keras 3.16.0, and they are meant to fail on a version that changes one of those defaults or moves a private module that a check reads.
+- The numbers and the pins of `constraints.txt` are for Python 3.12, and Python 3.11 is not supported because of the numpy pin. The CI file installs the pins, but the CI has not run, because nothing from this folder was pushed. The defaults table and its source checks describe torch 2.16.0, tensorflow 2.22.1 and keras 3.16.0, and they are meant to fail on a version that changes one of those defaults or moves a private module that a check reads.
 
 ## License
 
