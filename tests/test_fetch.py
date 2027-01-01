@@ -1,3 +1,5 @@
+import urllib.request
+
 import pytest
 
 from keras_torch_parity.fetch import fetch, sha256_of
@@ -36,3 +38,31 @@ def test_fetch_refuses_a_wrong_size(tmp_path):
     source.write_bytes(b"abc")
     with pytest.raises(ValueError, match="bytes"):
         fetch(source.as_uri(), tmp_path / "copy.txt", ABC_SHA256, size=4)
+    assert not list(tmp_path.glob("*.part"))
+
+
+class DroppedResponse:
+    """A response that gives one block, then fails as a dropped connection does."""
+
+    def __init__(self):
+        self.blocks = [b"ab"]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+    def read(self, size):
+        if not self.blocks:
+            raise OSError("connection reset")
+        return self.blocks.pop()
+
+
+def test_fetch_removes_its_partial_file_when_the_transfer_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda url, timeout: DroppedResponse()
+    )
+    with pytest.raises(OSError, match="connection reset"):
+        fetch("file:///missing/data.csv", tmp_path / "data.csv", ABC_SHA256)
+    assert not list(tmp_path.iterdir())

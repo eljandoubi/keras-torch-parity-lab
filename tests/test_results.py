@@ -1,8 +1,15 @@
+import os
 from pathlib import Path
 
 import pytest
 
-from keras_torch_parity.results import read_json, reuse_run, shared_settings, write_json
+from keras_torch_parity.results import (
+    read_json,
+    reuse_run,
+    shared_settings,
+    temporary_name,
+    write_json,
+)
 
 SETTINGS = {"steps": 200, "val_steps": [0, 100, 200], "versions": {"torch": "2.16.0"}}
 
@@ -26,6 +33,25 @@ def test_a_write_cut_half_way_leaves_the_previous_file_whole(tmp_path, monkeypat
     monkeypatch.undo()
     assert read_json(path) == {"seed": 0, "steps": 200}
     assert [p.name for p in tmp_path.iterdir()] == ["T_seed0.json"]
+
+
+def test_each_write_gets_a_temporary_name_of_its_own(tmp_path):
+    path = tmp_path / "recipe.json"
+    first, second = temporary_name(path), temporary_name(path)
+    assert first != second
+    for name in (first, second):
+        assert name.parent == tmp_path
+        assert name.name.startswith(f"recipe.json.{os.getpid()}-")
+        assert name.suffix == ".part"
+
+
+def test_a_write_leaves_the_partial_file_of_another_writer_alone(tmp_path):
+    path = tmp_path / "recipe.json"
+    other = tmp_path / "recipe.json.part"
+    other.write_text("another writer")
+    write_json(path, {"a": 1})
+    assert other.read_text() == "another writer"
+    assert read_json(path) == {"a": 1}
 
 
 def test_a_run_file_is_kept_only_when_made_with_the_same_settings(tmp_path):

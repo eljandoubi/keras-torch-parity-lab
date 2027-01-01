@@ -2,6 +2,7 @@
 
 import json
 import os
+import uuid
 from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
@@ -22,10 +23,15 @@ def library_versions() -> dict[str, str]:
     return found
 
 
+def temporary_name(path: Path) -> Path:
+    """Name of a temporary file next to path, with the pid and a random part."""
+    return path.with_name(f"{path.name}.{os.getpid()}-{uuid.uuid4().hex}.part")
+
+
 def replace_text(path: Path, text: str) -> None:
     """Write text to a file next to path, then move it over path in one step."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".part")
+    partial = temporary_name(path)
     try:
         partial.write_text(text)
         os.replace(partial, path)
