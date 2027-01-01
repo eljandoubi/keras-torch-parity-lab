@@ -1,10 +1,12 @@
 import math
+import re
 
 import pytest
 import torch
 import torch.nn.functional as F
 from torch import nn
 
+from keras_torch_parity import defaults
 from keras_torch_parity.defaults import (
     _derived,
     _growth,
@@ -128,6 +130,16 @@ def test_a_cell_is_refused_when_the_reading_behind_it_fails():
     assert _quoted("yes", {"a statement": True}, "a statement") == "yes"
     with pytest.raises(ValueError, match="a statement"):
         _quoted("yes", {"a statement": False}, "a statement")
+    with pytest.raises(ValueError, match="second"):
+        _quoted("yes", {"first": True, "second": False}, "first", "second")
+
+
+@pytest.mark.parametrize("statement", list(source_checks()))
+def test_a_false_statement_about_the_source_stops_the_table(monkeypatch, statement):
+    checks = {**source_checks(), statement: False}
+    monkeypatch.setattr(defaults, "source_checks", lambda: checks)
+    with pytest.raises(ValueError, match=re.escape(statement)):
+        read_defaults()
 
 
 def test_growth_of_the_first_embedding_step_by_hand():

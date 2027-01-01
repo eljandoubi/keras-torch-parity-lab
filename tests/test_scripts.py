@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from keras_torch_parity import defaults
 from keras_torch_parity.results import read_runs
 from keras_torch_parity.stages import ALL_STAGES, KERAS_STAGES, SEEDS, stages_to_run
 
@@ -68,6 +69,20 @@ def test_a_script_that_reads_the_runs_stops_on_a_file_it_cannot_use(
         script.main()
     assert name in str(stop.value.code)
     assert message in str(stop.value.code)
+
+
+def test_defaults_table_stops_on_a_false_statement_and_writes_nothing(
+    tmp_path, monkeypatch
+):
+    script = load_script("defaults_table")
+    statement = "torch Linear bias is uniform in 1/sqrt(fan_in)"
+    checks = {**defaults.source_checks(), statement: False}
+    monkeypatch.setattr(defaults, "source_checks", lambda: checks)
+    monkeypatch.setattr(script, "ROOT", tmp_path)
+    with pytest.raises(SystemExit) as stop:
+        script.main()
+    assert statement in str(stop.value.code)
+    assert not list(tmp_path.iterdir())
 
 
 def test_the_committed_run_files_are_read_whole():

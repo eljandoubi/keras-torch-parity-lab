@@ -78,8 +78,8 @@ def _derived(form: str, found: str, derived_for: str) -> str:
     return form if form == name else f"{form} ({name})"
 
 
-def initialisation_cells() -> dict[str, tuple[str, str]]:
-    """PyTorch and Keras cells of rows D2 to D6, from the initialisers read."""
+def initialisation_cells(checks: dict[str, bool]) -> dict[str, tuple[str, str]]:
+    """PyTorch and Keras cells of rows D2 to D6, refused if a source check fails."""
     t, k = torch_initialisers(), keras_initialisers()
     kaiming = "kaiming_uniform_(a=math.sqrt(5))"
     fan_in = "U(-b, b), b = 1/sqrt(fan_in)"
@@ -96,29 +96,57 @@ def initialisation_cells() -> dict[str, tuple[str, str]]:
     std = signature_default(nn.init.normal_, "std")
     layer = keras.layers.Embedding(PROBE_VOCAB, PROBE_WIDTH)
     bounds = layer.embeddings_initializer.get_config()
+    linear = "torch Linear kernel is kaiming_uniform_ with a=sqrt(5)"
+    limit = "keras GlorotUniform limit is sqrt(6 / (fan_in + fan_out))"
     return {
         "D2": (
-            _derived(fan_in, t["linear.kernel"], kaiming),
-            _derived(glorot, k["dense.kernel"], "glorot_uniform"),
+            _quoted(_derived(fan_in, t["linear.kernel"], kaiming), checks, linear),
+            _quoted(
+                _derived(glorot, k["dense.kernel"], "glorot_uniform"), checks, limit
+            ),
         ),
         "D3": (
-            _derived(fan_in, t["linear.bias"], "uniform_(-bound, bound)"),
+            _quoted(
+                _derived(fan_in, t["linear.bias"], "uniform_(-bound, bound)"),
+                checks,
+                "torch Linear bias is uniform in 1/sqrt(fan_in)",
+            ),
             _derived("zeros", k["dense.bias"], "zeros"),
         ),
         "D4": (
-            f"in {in_proj}; out as Linear, b = 1/sqrt(d); biases {t_zero}",
-            f"all four {k_kernel}; biases {k_zero}",
+            _quoted(
+                f"in {in_proj}; out as Linear, b = 1/sqrt(d); biases {t_zero}",
+                checks,
+                "torch attention input projection is xavier_uniform_",
+                linear,
+                "torch attention biases are zero",
+            ),
+            _quoted(f"all four {k_kernel}; biases {k_zero}", checks, limit),
         ),
         "D5": (
-            _derived(
-                f"normal, mean {mean:g}, std {std:g}", t["embedding"], "normal_()"
+            _quoted(
+                _derived(
+                    f"normal, mean {mean:g}, std {std:g}", t["embedding"], "normal_()"
+                ),
+                checks,
+                "torch Embedding is normal_ with mean 0 and std 1",
             ),
             f"U({bounds['minval']:g}, {bounds['maxval']:g}) ({k['embedding']})",
         ),
         "D6": (
-            _derived("as Linear, b = 1/sqrt(d)", t["linear.kernel"], kaiming),
-            _derived(
-                "as Dense, b = sqrt(6/(d+vocab))", k["dense.kernel"], "glorot_uniform"
+            _quoted(
+                _derived("as Linear, b = 1/sqrt(d)", t["linear.kernel"], kaiming),
+                checks,
+                linear,
+            ),
+            _quoted(
+                _derived(
+                    "as Dense, b = sqrt(6/(d+vocab))",
+                    k["dense.kernel"],
+                    "glorot_uniform",
+                ),
+                checks,
+                limit,
             ),
         ),
     }
@@ -387,10 +415,11 @@ def source_checks() -> dict[str, bool]:
     }
 
 
-def _quoted(text: str, checks: dict[str, bool], statement: str) -> str:
-    """Text of a cell that rests on a statement about the source, refused if false."""
-    if not checks[statement]:
-        raise ValueError(f"the installed source no longer shows that {statement}")
+def _quoted(text: str, checks: dict[str, bool], *statements: str) -> str:
+    """Cell text that rests on statements about the source, refused if one is false."""
+    for statement in statements:
+        if not checks[statement]:
+            raise ValueError(f"the installed source no longer shows that {statement}")
     return text
 
 
@@ -420,7 +449,7 @@ def read_defaults() -> dict[str, Any]:
     """The defaults table with the measurements and source checks behind it."""
     t_opt, k_opt = torch_optimizer_defaults(), keras_optimizer_defaults()
     checks = source_checks()
-    cells = initialisation_cells()
+    cells = initialisation_cells(checks)
     t_eps = signature_default(nn.LayerNorm.__init__, "eps")
     k_eps = signature_default(keras.layers.LayerNormalization.__init__, "epsilon")
     t_gelu = TORCH_GELU[signature_default(nn.GELU.__init__, "approximate")]
@@ -473,6 +502,17 @@ def read_defaults() -> dict[str, Any]:
     )
     t_mask = _quoted("-inf", checks, "torch attention mask becomes minus infinity")
     repeats = embedding["repeats"]
+    t_growth = _quoted(
+        _growth(embedding["torch"], repeats, PROBE_LR),
+        checks,
+        "torch Embedding returns a dense gradient unless sparse=True is passed",
+    )
+    k_growth = _quoted(
+        _growth(embedding["keras"], repeats, PROBE_LR),
+        checks,
+        "keras square is applied to the values of each IndexedSlices slice",
+        "keras Adam squares the gradient as it is given, before any sum of slices",
+    )
     rows = [
         _row("D1", "LayerNorm epsilon", t_eps, k_eps, t_eps == k_eps, "K1"),
         _compared("D2", "Dense or Linear kernel", cells["D2"], "K2"),
@@ -538,10 +578,7 @@ def read_defaults() -> dict[str, Any]:
         _compared(
             "D20",
             "First Adam step of an embedding row whose id occurs n times in a batch",
-            (
-                _growth(embedding["torch"], repeats, PROBE_LR),
-                _growth(embedding["keras"], repeats, PROBE_LR),
-            ),
+            (t_growth, k_growth),
             "K7",
         ),
     ]

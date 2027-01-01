@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
-    payload = read_defaults()
+    try:
+        payload = read_defaults()
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     payload["versions"] = library_versions()
     print(write_json(ROOT / "results" / "defaults.json", payload))
 
