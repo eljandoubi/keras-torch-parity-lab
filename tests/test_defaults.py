@@ -1,6 +1,9 @@
 import math
 
 import pytest
+import torch
+import torch.nn.functional as F
+from torch import nn
 
 from keras_torch_parity.defaults import (
     _derived,
@@ -216,6 +219,59 @@ def test_mask_constants_of_keras():
 
 def test_every_quoted_statement_about_the_source_holds():
     assert all(source_checks().values()), source_checks()
+
+
+DROPOUT_PLACEMENT = "torch applies attention dropout to the softmax output"
+SOFTMAX_DTYPE = (
+    "torch attention softmax has no dtype, so it keeps the dtype of the scores"
+)
+
+
+def _dropout_before_a_float64_softmax(attn_output_weights, dropout_p):
+    from torch.nn.functional import dropout, softmax
+
+    attn_output_weights = dropout(attn_output_weights, p=dropout_p)
+    attn_output_weights = softmax(attn_output_weights, dim=-1, dtype=torch.float64)
+    return attn_output_weights
+
+
+def test_torch_attention_checks_read_the_code_that_runs(monkeypatch):
+    checks = source_checks()
+    assert checks[DROPOUT_PLACEMENT] and checks[SOFTMAX_DTYPE]
+    monkeypatch.setattr(
+        F, "multi_head_attention_forward", _dropout_before_a_float64_softmax
+    )
+    checks = source_checks()
+    assert not checks[DROPOUT_PLACEMENT]
+    assert not checks[SOFTMAX_DTYPE]
+
+
+def _attention_output(dropout: float, train: bool, need_weights: bool):
+    """Output and weights of a seeded causal self-attention, output bias 0.25."""
+    torch.manual_seed(0)
+    layer = nn.MultiheadAttention(8, 2, dropout=dropout, batch_first=True)
+    with torch.no_grad():
+        layer.out_proj.bias.fill_(0.25)
+    layer.train(train)
+    x = torch.randn(2, 5, 8)
+    mask = torch.ones(5, 5, dtype=torch.bool).triu(diagonal=1)
+    with torch.no_grad():
+        return layer(x, x, x, attn_mask=mask, need_weights=need_weights)
+
+
+@pytest.mark.parametrize("need_weights", [True, False])
+def test_torch_attention_dropout_acts_on_the_softmax_output(need_weights):
+    # Dropout 1 zeroes every weight after the softmax, so the attended values are 0
+    # and the output is the bias of the output projection. Dropout on the scores
+    # would leave a softmax of zeros, equal weights, and an output off the bias.
+    reference, _ = _attention_output(0.0, False, need_weights)
+    assert torch.equal(_attention_output(1.0, False, need_weights)[0], reference)
+    torch.testing.assert_close(_attention_output(0.0, True, need_weights)[0], reference)
+    dropped, weights = _attention_output(1.0, True, need_weights)
+    assert torch.equal(dropped, torch.full_like(dropped, 0.25))
+    if need_weights:
+        assert weights.dtype == torch.float32
+        assert torch.equal(weights, torch.zeros_like(weights))
 
 
 def test_sampling_is_reproducible():

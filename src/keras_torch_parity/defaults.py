@@ -302,6 +302,7 @@ def source_checks() -> dict[str, bool]:
     attention_source = inspect.getsource(
         keras.layers.MultiHeadAttention._compute_attention
     )
+    torch_attention = inspect.getsource(F.multi_head_attention_forward)
     adam_step = inspect.getsource(keras.optimizers.Adam.update_step)
     torch_adam_module = importlib.import_module("torch.optim.adam")
     torch_adam = inspect.getsource(torch_adam_module._single_tensor_adam)
@@ -367,8 +368,9 @@ def source_checks() -> dict[str, bool]:
             'float("-inf")' in inspect.getsource(F._canonical_mask)
         ),
         "torch applies attention dropout to the softmax output": (
-            "attn_weight = torch.dropout(attn_weight, dropout_p, train=True)"
-            in inspect.getsource(F)
+            0
+            <= torch_attention.find("= softmax(attn_output_weights, dim=-1)")
+            < torch_attention.find("= dropout(attn_output_weights, p=dropout_p)")
         ),
         "keras applies attention dropout after the softmax": (
             0
@@ -380,7 +382,7 @@ def source_checks() -> dict[str, bool]:
             in inspect.getsource(keras_tf_nn._dot_product_attention_xla)
         ),
         "torch attention softmax has no dtype, so it keeps the dtype of the scores": (
-            "attn_weight = torch.softmax(attn_weight, dim=-1)" in inspect.getsource(F)
+            "= softmax(attn_output_weights, dim=-1)" in torch_attention
         ),
     }
 
