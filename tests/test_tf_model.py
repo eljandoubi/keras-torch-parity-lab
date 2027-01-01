@@ -1,9 +1,14 @@
 import math
+from dataclasses import replace
 
+import keras
 import numpy as np
 import pytest
 import tensorflow as tf
+import torch
 
+from keras_torch_parity.mapping import mapping_table
+from keras_torch_parity.parity import torch_arrays as torch_arrays_of
 from keras_torch_parity.spec import ModelSpec
 from keras_torch_parity.tf_model import (
     VARIANTS,
@@ -13,6 +18,7 @@ from keras_torch_parity.tf_model import (
     TfOptions,
     next_symbol_loss,
 )
+from keras_torch_parity.torch_model import TorchDecoder
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
@@ -85,3 +91,58 @@ def test_loss_is_ln_of_vocabulary_for_equal_logits():
     total = next_symbol_loss(logits, targets, pad_id=0, reduction="sum").numpy()
     assert mean == pytest.approx(math.log(4))
     assert total == pytest.approx(2 * math.log(4))
+
+
+def test_tensorflow_keras_is_the_keras_package():
+    assert tf.keras.layers.Dense is keras.layers.Dense
+    assert tf.keras.optimizers.AdamW is keras.optimizers.AdamW
+    assert tf.keras.__name__ == "keras._tf_keras.keras"
+
+
+def torch_style(spec):
+    options = TfOptions.aligned(spec)
+    return replace(
+        options, block_init="torch", embedding_init="torch", head_init="torch"
+    )
+
+
+def test_torch_style_initialisation_has_the_statistics_of_the_torch_model(tiny_spec):
+    torch.manual_seed(0)
+    torch_arrays = torch_arrays_of(TorchDecoder(tiny_spec))
+    keras.utils.set_random_seed(0)
+    model = TfDecoder(tiny_spec, "scratch", torch_style(tiny_spec))
+    tf_arrays = {name: v.numpy() for name, v in model.named_weights().items()}
+    for row in mapping_table(tiny_spec, "scratch"):
+        reference = torch_arrays[row.torch_name]
+        if row.span:
+            reference = reference[row.span[0] : row.span[1]]
+        got = tf_arrays[row.tf_name]
+        if reference.std() == 0:
+            np.testing.assert_array_equal(got, reference, err_msg=row.tf_name)
+        elif reference.size >= 100:
+            assert got.std() == pytest.approx(reference.std(), rel=0.2), row.tf_name
+
+
+def test_torch_style_initialisation_draws_every_matrix_independently(tiny_spec):
+    keras.utils.set_random_seed(0)
+    model = TfDecoder(tiny_spec, "scratch", torch_style(tiny_spec))
+
+    def correlation(a, b):
+        n = min(len(a), len(b))
+        return abs(np.corrcoef(a[:n].ravel(), b[:n].ravel())[0, 1])
+
+    attn = model.blocks[0].attn
+    q, k, v = (layer.kernel.numpy() for layer in (attn.query, attn.key, attn.value))
+    other = model.blocks[1].attn.query.kernel.numpy()
+    tok, pos = model.tok_emb.embeddings.numpy(), model.pos_emb.embeddings.numpy()
+    for first, second in [(q, k), (q, v), (k, v), (q, other), (tok, pos)]:
+        assert correlation(first, second) < 0.25
+
+
+def test_one_seeded_initialiser_shared_by_two_layers_repeats_its_values():
+    shared = keras.initializers.RandomUniform(-0.1, 0.1)
+    first = keras.layers.Dense(4, kernel_initializer=shared)
+    second = keras.layers.Dense(4, kernel_initializer=shared)
+    first.build((None, 4))
+    second.build((None, 4))
+    np.testing.assert_array_equal(first.kernel.numpy(), second.kernel.numpy())

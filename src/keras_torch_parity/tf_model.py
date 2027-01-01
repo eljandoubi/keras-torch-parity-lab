@@ -98,10 +98,12 @@ class ScratchAttention(keras.layers.Layer):
         self.scale = options.attention_scale
         self.mask_value = options.mask_value
         self.softmax_dtype = options.softmax_dtype
-        qkv = dense_initialisers("qkv", d, style, d)
-        self.query = keras.layers.Dense(d, name="query", **qkv)
-        self.key = keras.layers.Dense(d, name="key", **qkv)
-        self.value = keras.layers.Dense(d, name="value", **qkv)
+        # A seeded initialiser repeats its values, so each layer gets its own.
+        for name in ("query", "key", "value"):
+            layer = keras.layers.Dense(
+                d, name=name, **dense_initialisers("qkv", d, style, d)
+            )
+            setattr(self, name, layer)
         out = dense_initialisers("attn_out", d, style, d)
         self.output_proj = keras.layers.Dense(d, name="output", **out)
 
@@ -183,12 +185,17 @@ class TfDecoder(keras.Model):
             raise ValueError(f"variant must be one of {VARIANTS}")
         options = options or TfOptions.aligned(spec)
         self.spec, self.variant, self.options = spec, variant, options
-        embedding = embedding_initialiser(options.embedding_init)
         self.tok_emb = keras.layers.Embedding(
-            spec.vocab_size, spec.d_model, name="tok_emb", **embedding
+            spec.vocab_size,
+            spec.d_model,
+            name="tok_emb",
+            **embedding_initialiser(options.embedding_init),
         )
         self.pos_emb = keras.layers.Embedding(
-            spec.context, spec.d_model, name="pos_emb", **embedding
+            spec.context,
+            spec.d_model,
+            name="pos_emb",
+            **embedding_initialiser(options.embedding_init),
         )
         self.blocks = [
             Block(spec, variant, options, name=f"block_{i}")
