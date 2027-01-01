@@ -1,0 +1,202 @@
+{
+  "export": {
+    "max_abs_difference": 0.0,
+    "reloaded_in_fresh_process": true,
+    "rows": 64,
+    "tolerance": 1e-05
+  },
+  "load_average": [
+    5.37,
+    6.44,
+    8.17
+  ],
+  "pipelines": {
+    "batch_size": 64,
+    "by_seed": [
+      {
+        "reference_batches": 624,
+        "seed": 0,
+        "tf_batches": 624,
+        "tf_equal_reference": 624,
+        "torch_batches": 624,
+        "torch_equal_reference": 624,
+        "torch_equal_tf": 624
+      },
+      {
+        "reference_batches": 624,
+        "seed": 1,
+        "tf_batches": 624,
+        "tf_equal_reference": 624,
+        "torch_batches": 624,
+        "torch_equal_reference": 624,
+        "torch_equal_tf": 624
+      },
+      {
+        "reference_batches": 624,
+        "seed": 2,
+        "tf_batches": 624,
+        "tf_equal_reference": 624,
+        "torch_batches": 624,
+        "torch_equal_reference": 624,
+        "torch_equal_tf": 624
+      }
+    ],
+    "epochs": 2,
+    "native_shuffles": [
+      {
+        "pairs": {
+          "tf.data shuffle vs numpy permutation": {
+            "equal_positions": 1,
+            "first_batch_common_rows": 0
+          },
+          "tf.data shuffle vs torch RandomSampler": {
+            "equal_positions": 2,
+            "first_batch_common_rows": 0
+          },
+          "torch RandomSampler vs numpy permutation": {
+            "equal_positions": 0,
+            "first_batch_common_rows": 1
+          }
+        },
+        "seed": 0
+      },
+      {
+        "pairs": {
+          "tf.data shuffle vs numpy permutation": {
+            "equal_positions": 0,
+            "first_batch_common_rows": 0
+          },
+          "tf.data shuffle vs torch RandomSampler": {
+            "equal_positions": 1,
+            "first_batch_common_rows": 0
+          },
+          "torch RandomSampler vs numpy permutation": {
+            "equal_positions": 2,
+            "first_batch_common_rows": 1
+          }
+        },
+        "seed": 1
+      },
+      {
+        "pairs": {
+          "tf.data shuffle vs numpy permutation": {
+            "equal_positions": 2,
+            "first_batch_common_rows": 0
+          },
+          "tf.data shuffle vs torch RandomSampler": {
+            "equal_positions": 1,
+            "first_batch_common_rows": 0
+          },
+          "torch RandomSampler vs numpy permutation": {
+            "equal_positions": 1,
+            "first_batch_common_rows": 0
+          }
+        },
+        "seed": 2
+      }
+    ],
+    "train_rows": 20000
+  },
+  "repeats": 30,
+  "timings": {
+    "batch_1": {
+      "load_average_after": [
+        5.75,
+        6.53,
+        8.21
+      ],
+      "load_average_before": [
+        5.99,
+        6.59,
+        8.24
+      ],
+      "measured": {
+        "Keras eager": {
+          "load1_mean": 5.88,
+          "median_ms": 20.81618800002616,
+          "min_ms": 20.39237497956492,
+          "repeats": 30
+        },
+        "PyTorch eager": {
+          "load1_mean": 5.88,
+          "median_ms": 0.985062011750415,
+          "min_ms": 0.8998329867608845,
+          "repeats": 30
+        },
+        "SavedModel reloaded": {
+          "load1_mean": 5.88,
+          "median_ms": 1.5828125033294782,
+          "min_ms": 1.537542004371062,
+          "repeats": 30
+        },
+        "tf.function": {
+          "load1_mean": 5.88,
+          "median_ms": 1.4218330034054816,
+          "min_ms": 1.3587080175057054,
+          "repeats": 30
+        },
+        "tf.function jit_compile": {
+          "load1_mean": 5.88,
+          "median_ms": 1.4257295115385205,
+          "min_ms": 1.3427079829853028,
+          "repeats": 30
+        }
+      },
+      "unsupported": {}
+    },
+    "batch_32": {
+      "load_average_after": [
+        5.37,
+        6.44,
+        8.17
+      ],
+      "load_average_before": [
+        5.75,
+        6.53,
+        8.21
+      ],
+      "measured": {
+        "Keras eager": {
+          "load1_mean": 5.74,
+          "median_ms": 57.033125005546026,
+          "min_ms": 42.90025000227615,
+          "repeats": 30
+        },
+        "PyTorch eager": {
+          "load1_mean": 5.74,
+          "median_ms": 9.183083500829525,
+          "min_ms": 6.739875010680407,
+          "repeats": 30
+        },
+        "SavedModel reloaded": {
+          "load1_mean": 5.72,
+          "median_ms": 26.153062513913028,
+          "min_ms": 18.808708002325147,
+          "repeats": 30
+        },
+        "tf.function": {
+          "load1_mean": 5.74,
+          "median_ms": 25.190229483996518,
+          "min_ms": 18.597375019453466,
+          "repeats": 30
+        },
+        "tf.function jit_compile": {
+          "load1_mean": 5.72,
+          "median_ms": 17.78229149931576,
+          "min_ms": 12.467624997952953,
+          "repeats": 30
+        }
+      },
+      "unsupported": {}
+    }
+  },
+  "versions": {
+    "keras": "3.16.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "selfies": "2.2.0",
+    "tensorflow": "2.22.1",
+    "torch": "2.16.0"
+  }
+}
