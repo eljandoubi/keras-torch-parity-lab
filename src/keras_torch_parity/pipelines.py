@@ -102,3 +102,67 @@ def native_orders(n: int, seed: int) -> dict[str, np.ndarray]:
         ),
         "numpy permutation": epoch_permutation(n, seed, 0),
     }
+
+
+def reference_batches(
+    strings: Sequence[str],
+    vocab: Vocabulary,
+    length: int,
+    batch_size: int,
+    seed: int,
+    epochs: int,
+) -> list[np.ndarray]:
+    """Batches from the seeded permutation and the Python encoder, no loader."""
+    rows = vocab.encode_all(strings, length)
+    batches = []
+    for epoch in range(epochs):
+        order = epoch_permutation(len(strings), seed, epoch)
+        for start in range(0, len(strings) - batch_size + 1, batch_size):
+            batches.append(rows[order[start : start + batch_size]])
+    return batches
+
+
+def batch_agreement(
+    strings: Sequence[str],
+    vocab: Vocabulary,
+    length: int,
+    batch_size: int,
+    seed: int,
+    epochs: int,
+) -> dict[str, int]:
+    """Batches each pipeline yields and how many equal the reference batch."""
+    expected = reference_batches(strings, vocab, length, batch_size, seed, epochs)
+    loader = torch_loader(strings, vocab, length, batch_size, seed)
+    from_torch = [batch.numpy() for _ in range(epochs) for batch in loader]
+    dataset = tf_dataset(strings, vocab, length, batch_size, seed, epochs)
+    from_tf = [batch.numpy() for batch in dataset]
+
+    def equal(left: list[np.ndarray], right: list[np.ndarray]) -> int:
+        return sum(np.array_equal(a, b) for a, b in zip(left, right, strict=False))
+
+    return {
+        "reference_batches": len(expected),
+        "torch_batches": len(from_torch),
+        "tf_batches": len(from_tf),
+        "torch_equal_reference": equal(from_torch, expected),
+        "tf_equal_reference": equal(from_tf, expected),
+        "torch_equal_tf": equal(from_torch, from_tf),
+    }
+
+
+def order_agreement(
+    n: int, seed: int, batch_size: int = 64
+) -> dict[str, dict[str, int]]:
+    """Positions and first-batch rows that two native shuffles share, per pair."""
+    orders = native_orders(n, seed)
+    names = list(orders)
+    shared: dict[str, dict[str, int]] = {}
+    for i, first in enumerate(names):
+        for second in names[i + 1 :]:
+            left, right = orders[first], orders[second]
+            common = set(left[:batch_size].tolist()) & set(right[:batch_size].tolist())
+            shared[f"{first} vs {second}"] = {
+                "equal_positions": int((left == right).sum()),
+                "first_batch_common_rows": len(common),
+            }
+    return shared

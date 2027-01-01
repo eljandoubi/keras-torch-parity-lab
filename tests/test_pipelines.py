@@ -2,7 +2,14 @@ import numpy as np
 import pytest
 
 from keras_torch_parity.data import Vocabulary, epoch_permutation
-from keras_torch_parity.pipelines import native_orders, tf_dataset, torch_loader
+from keras_torch_parity.pipelines import (
+    batch_agreement,
+    native_orders,
+    order_agreement,
+    reference_batches,
+    tf_dataset,
+    torch_loader,
+)
 
 CORPUS = ["[C][O]", "[C][N][O]", "[N]", "[C].[O]", "[O][N][C][C]", "[C][Br]", "[N][N]"]
 LENGTH = 7
@@ -59,3 +66,35 @@ def test_native_shuffles_are_permutations_and_differ_from_the_shared_order():
     assert not np.array_equal(orders["tf.data shuffle"], shared)
     assert not np.array_equal(orders["torch RandomSampler"], shared)
     assert not np.array_equal(orders["tf.data shuffle"], orders["torch RandomSampler"])
+
+
+def test_reference_batches_match_the_hand_expectation():
+    rows = np.stack([_vocab().encode(text, LENGTH)[0] for text in CORPUS])
+    order = epoch_permutation(len(CORPUS), 1, 0)
+    first = reference_batches(CORPUS, _vocab(), LENGTH, batch_size=3, seed=1, epochs=2)
+    assert len(first) == 4
+    np.testing.assert_array_equal(first[0], rows[order[:3]])
+    np.testing.assert_array_equal(first[1], rows[order[3:6]])
+
+
+def test_batch_agreement_counts_every_batch_of_two_epochs():
+    counts = batch_agreement(CORPUS, _vocab(), LENGTH, batch_size=3, seed=2, epochs=2)
+    assert counts == {
+        "reference_batches": 4,
+        "torch_batches": 4,
+        "tf_batches": 4,
+        "torch_equal_reference": 4,
+        "tf_equal_reference": 4,
+        "torch_equal_tf": 4,
+    }
+
+
+def test_order_agreement_names_every_pair_and_counts_by_hand():
+    shared = order_agreement(50, seed=3, batch_size=10)
+    assert len(shared) == 3
+    for counts in shared.values():
+        assert 0 <= counts["equal_positions"] <= 50
+        assert 0 <= counts["first_batch_common_rows"] <= 10
+    same = order_agreement(1, seed=0, batch_size=10)
+    for counts in same.values():
+        assert counts == {"equal_positions": 1, "first_batch_common_rows": 1}
