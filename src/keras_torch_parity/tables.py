@@ -6,6 +6,7 @@ from typing import Any
 
 from .results import read_json
 from .stages import ALL_STAGES, CHANGES
+from .stats import CHAIN
 
 CAUSE_LABELS = {
     "layer_norm_eps": "LayerNorm epsilon 1e-3",
@@ -234,17 +235,94 @@ def timing_table(pipe: dict[str, Any]) -> str:
     return _table(header, rows)
 
 
+def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
+    """Three plain sentences with the numbers that matter most."""
+    aligned = [r for r in parity["rows"] if r["build"] == "aligned"]
+    logit = max(r["max_abs_logit_difference"] for r in aligned)
+    gradient = max(r["max_relative_gradient_difference"] for r in aligned)
+    stages = recipe["stages"]
+    removed = sum(stages[s]["share_removed"] for s in CHAIN[1:])
+    verdict = recipe["verdict"]["defaults_explain_the_difference"]
+    return [
+        f"With every numeric choice taken from the spec, the Keras and PyTorch models "
+        f"give the same logits to within {_sci(logit)} and the same gradients to "
+        f"within {_sci(gradient)} in relative terms.",
+        f"With every default left as it is, Keras ends 200 steps at a validation loss "
+        f"of {stages['K0']['final']['mean']:.3f} nats per symbol and PyTorch at "
+        f"{stages['T']['final']['mean']:.3f}, a gap of {recipe['gap']:.3f} that is "
+        f"{recipe['gap_over_yardstick']:.1f} times the spread between PyTorch seeds.",
+        f"Setting the listed defaults one at a time removes {removed * 100:.0f}% of "
+        f"that gap, and Keras trained from the PyTorch initial weights ends "
+        f"{stages['KC']['minus_torch']['mean']:+.3f} from PyTorch, so by the rule of "
+        f"the protocol the listed defaults {'do' if verdict else 'do not'} explain "
+        f"the difference.",
+    ]
+
+
+def epsilon_sentence(parity: dict[str, Any]) -> str:
+    """The logit difference of the builds that keep the Keras LayerNorm epsilon."""
+    kept = [r for r in parity["rows"] if r["build"] == "library_defaults"]
+    worst = max(r["max_abs_logit_difference"] for r in kept)
+    return (
+        f"With the Keras LayerNorm epsilon left at its default the logits differ by up "
+        f"to {_sci(worst)}, above the tolerance of "
+        f"{_sci(parity['tolerances']['logit'])}."
+    )
+
+
+def equality_sentence(pipe: dict[str, Any]) -> str:
+    """Batches of two epochs that the two pipelines share, summed over the seeds."""
+    seeds = pipe["pipelines"]["by_seed"]
+    total = sum(r["reference_batches"] for r in seeds)
+    equal = sum(min(r["tf_equal_reference"], r["torch_equal_reference"]) for r in seeds)
+    return (
+        f"The `tf.data` pipeline and the `DataLoader` gave {equal} of {total} batches "
+        f"equal to the reference over {len(seeds)} seeds and two epochs."
+    )
+
+
+def setup_sentence(recipe: dict[str, Any]) -> str:
+    """Size of the model and of one run, from the setup block of recipe.json."""
+    s = recipe["setup"]
+    epochs = s["steps_per_run"] * s["batch_size"] / s["train_molecules"]
+    return (
+        f"The model has {s['parameters']:,} parameters. A run takes "
+        f"{s['steps_per_run']} steps of {s['batch_size']} molecules, which is "
+        f"{epochs:.2f} of one epoch over {s['train_molecules']:,} training molecules, "
+        f"and is scored on {s['validation_molecules']:,} validation molecules."
+    )
+
+
+def timing_sentence(recipe: dict[str, Any]) -> str:
+    """Wall time of the runs and the load of the laptop while they ran."""
+    log = recipe["run_log"]
+    loads = [r["load_average_start"][0] for r in log]
+    loads += [r["load_average_end"][0] for r in log]
+    hours = sum(r["seconds"] for r in log) / 3600
+    return (
+        f"The {len(log)} runs took {hours:.1f} hours in total, on a laptop whose "
+        f"one-minute load average was between {min(loads):.0f} and {max(loads):.0f} "
+        f"while they ran."
+    )
+
+
 def all_tables(results: Path) -> dict[str, str]:
     """Every table and sentence of the README by name, from the results folder."""
     parity = read_json(results / "parity.json")
     recipe = read_json(results / "recipe.json")
     pipe = read_json(results / "pipeline_export.json")
+    lead = dict(enumerate(headlines(parity, recipe), start=1))
     return {
+        **{f"headline_{n}": text for n, text in lead.items()},
+        "p1_epsilon": epsilon_sentence(parity),
         "p1_parity": parity_table(parity),
         "p1_causes": cause_table(parity),
         "p2_defaults": defaults_table(read_json(results / "defaults.json")),
+        "p3_setup": setup_sentence(recipe),
+        "p3_timing": timing_sentence(recipe),
         "p3_final": final_loss_table(recipe),
         "p3_attribution": attribution_table(recipe),
+        "p4_equality": equality_sentence(pipe),
         "p4_pipelines": pipeline_table(pipe),
         "p4_shuffles": shuffle_table(pipe),
         "p4_export": export_sentence(pipe),

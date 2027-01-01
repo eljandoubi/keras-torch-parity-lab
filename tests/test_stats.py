@@ -38,8 +38,9 @@ def test_yardstick_gap_and_shares_by_hand():
     assert shares["K3"] == pytest.approx(0.0, abs=1e-9)
     assert shares["K4"] == pytest.approx(0.1)
     assert shares["K5"] == pytest.approx(0.0, abs=1e-9)
-    assert shares["K6"] == pytest.approx(0.2)
-    assert summary["share_left_after_k6"] == pytest.approx(0.1)
+    assert shares["K6"] == pytest.approx(0.1)
+    assert shares["K7"] == pytest.approx(0.1)
+    assert summary["share_left_after_k7"] == pytest.approx(0.1)
     assert sum(v for k, v in shares.items() if v is not None) == pytest.approx(0.9)
 
 
@@ -60,24 +61,24 @@ def test_spread_by_step_is_the_sample_std_of_the_torch_runs():
 
 
 def test_a_curve_outside_the_spread_at_step_100_fails_the_check():
-    # K6 sits 0.5 above its end at step 100, T 0.3: mean distance 0.25 > 0.1.
-    summary = summarise(make_runs(k6_offset_at_100=0.5))
-    inside = summary["stages"]["K6"]["inside_spread"]
+    # K7 sits 0.5 above its end at step 100, T 0.3: mean distance 0.25 > 0.1.
+    summary = summarise(make_runs(k7_offset_at_100=0.5))
+    inside = summary["stages"]["K7"]["inside_spread"]
     assert inside == {"100": False, "150": True, "200": True}
-    assert summary["verdict"]["k6_inside_spread"] is False
+    assert summary["verdict"]["k7_inside_spread"] is False
     assert summary["verdict"]["defaults_explain_the_difference"] is False
 
 
 def test_all_three_conditions_met_explains_the_difference():
     summary = summarise(make_runs())
-    assert summary["stages"]["K6"]["inside_spread"] == {
+    assert summary["stages"]["K7"]["inside_spread"] == {
         "100": True,
         "150": True,
         "200": True,
     }
     assert summary["verdict"] == {
         "gap_exceeds_yardstick": True,
-        "k6_inside_spread": True,
+        "k7_inside_spread": True,
         "kc_within_yardstick_for_every_seed": True,
         "defaults_explain_the_difference": True,
     }

@@ -1,32 +1,9 @@
-from synthetic import make_runs
+import json
+
+from synthetic import make_runs, parity_rows
 
 from keras_torch_parity import tables
 from keras_torch_parity.stats import summarise
-
-
-def parity_rows():
-    def row(seed, variant, build, logit, gradient):
-        return {
-            "seed": seed,
-            "variant": variant,
-            "build": build,
-            "max_abs_logit_difference": logit,
-            "max_relative_gradient_difference": gradient,
-            "logit_within_tolerance": logit <= 1e-4,
-            "gradient_within_tolerance": gradient <= 1e-3,
-        }
-
-    rows = []
-    for seed, scale in ((0, 1.0), (1, 2.0)):
-        for variant in ("scratch", "builtin"):
-            rows.append(row(seed, variant, "aligned", 1e-6 * scale, 2e-6 * scale))
-            rows.append(row(seed, variant, "library_defaults", 8e-4 * scale, 6e-4))
-        rows.append(row(seed, "scratch", "change:layer_norm_eps", 8e-4 * scale, 6e-4))
-        rows.append(row(seed, "scratch", "change:gelu_tanh", 1.5e-4, 2e-4))
-        rows.append(row(seed, "scratch", "change:attention_scale", 0.1, 0.2))
-        rows.append(row(seed, "scratch", "change:mask_value", 1e-6, 2e-6))
-        rows.append(row(seed, "scratch", "change:softmax_float64", 1.4e-6, 2e-6))
-    return {"rows": rows, "tolerances": {"logit": 1e-4, "gradient": 1e-3}}
 
 
 def test_parity_table_takes_the_largest_over_seeds():
@@ -95,7 +72,7 @@ def test_attribution_table_by_hand():
     assert by_stage["K1"] == (
         "| K1 | -0.2000 (-0.2000 to -0.2000) | 40% | +0.3000 | no, no, no |"
     )
-    assert by_stage["K6"].endswith("| yes, yes, yes |")
+    assert by_stage["K7"].endswith("| yes, yes, yes |")
     assert by_stage["KC"].startswith("| KC | none | none |")
 
 
@@ -152,3 +129,93 @@ def test_export_sentence_and_timing_table():
         lines[4]
         == "| 1 | tf.function jit_compile | not run | none | RuntimeError: none |"
     )
+
+
+def test_headlines_by_hand():
+    first, second, third = tables.headlines(parity_rows(), summarise(make_runs()))
+    assert first == (
+        "With every numeric choice taken from the spec, the Keras and PyTorch models "
+        "give the same logits to within 2.0e-06 and the same gradients to within "
+        "4.0e-06 in relative terms."
+    )
+    assert second == (
+        "With every default left as it is, Keras ends 200 steps at a validation loss "
+        "of 1.600 nats per symbol and PyTorch at 1.100, a gap of 0.500 that is 5.0 "
+        "times the spread between PyTorch seeds."
+    )
+    assert third == (
+        "Setting the listed defaults one at a time removes 90% of that gap, and Keras "
+        "trained from the PyTorch initial weights ends +0.013 from PyTorch, so by the "
+        "rule of the protocol the listed defaults do explain the difference."
+    )
+
+
+def test_headline_says_do_not_when_the_rule_fails():
+    runs = make_runs(k7_offset_at_100=0.5)
+    assert tables.headlines(parity_rows(), summarise(runs))[2].endswith(
+        "the listed defaults do not explain the difference."
+    )
+
+
+def test_epsilon_and_equality_sentences():
+    assert tables.epsilon_sentence(parity_rows()) == (
+        "With the Keras LayerNorm epsilon left at its default the logits differ by up "
+        "to 1.6e-03, above the tolerance of 1.0e-04."
+    )
+    assert tables.equality_sentence(pipe()) == (
+        "The `tf.data` pipeline and the `DataLoader` gave 624 of 624 batches equal to "
+        "the reference over 1 seeds and two epochs."
+    )
+
+
+def recipe_with_setup():
+    recipe = summarise(make_runs())
+    recipe["setup"] = {
+        "parameters": 822353,
+        "batch_size": 64,
+        "steps_per_run": 200,
+        "train_molecules": 20000,
+        "validation_molecules": 2000,
+    }
+    run = {"seconds": 1800.0, "load_average_start": [10.4, 1, 1]}
+    run["load_average_end"] = [20.6, 1, 1]
+    recipe["run_log"] = [run, run]
+    return recipe
+
+
+def test_setup_and_timing_sentences():
+    recipe = recipe_with_setup()
+    assert tables.setup_sentence(recipe) == (
+        "The model has 822,353 parameters. A run takes 200 steps of 64 molecules, "
+        "which is 0.64 of one epoch over 20,000 training molecules, and is scored "
+        "on 2,000 validation molecules."
+    )
+    assert tables.timing_sentence(recipe) == (
+        "The 2 runs took 1.0 hours in total, on a laptop whose one-minute load "
+        "average was between 10 and 21 while they ran."
+    )
+
+
+def test_all_tables_reads_the_four_result_files(tmp_path):
+    files = {
+        "parity.json": parity_rows(),
+        "recipe.json": recipe_with_setup(),
+        "pipeline_export.json": pipe(),
+        "defaults.json": {
+            "versions": {"torch": "9.1.0", "keras": "8.2.0"},
+            "rows": [],
+        },
+    }
+    for name, payload in files.items():
+        (tmp_path / name).write_text(json.dumps(payload))
+    found = tables.all_tables(tmp_path)
+    assert list(found)[:3] == ["headline_1", "headline_2", "headline_3"]
+    assert {
+        "p1_parity",
+        "p1_causes",
+        "p2_defaults",
+        "p3_final",
+        "p3_attribution",
+    } <= set(found)
+    assert {"p4_equality", "p4_pipelines", "p4_shuffles", "p4_export"} <= set(found)
+    assert found["p1_parity"] == tables.parity_table(parity_rows())

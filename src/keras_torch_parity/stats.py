@@ -9,7 +9,7 @@ from .stages import ALL_STAGES, KERAS_STAGES, TORCH_STAGE
 
 RESAMPLES = 10_000
 CHECK_STEPS = (100, 150, 200)
-CHAIN = ("K0", "K1", "K2", "K3", "K4", "K5", "K6")
+CHAIN = ("K0", "K1", "K2", "K3", "K4", "K5", "K6", "K7")
 
 
 def bootstrap_interval(
@@ -75,7 +75,7 @@ def summarise(runs: Mapping[str, Mapping[int, Mapping[str, Any]]]) -> dict[str, 
     }
     verdict = {
         "gap_exceeds_yardstick": gap > yardstick,
-        "k6_inside_spread": all(stages["K6"]["inside_spread"].values()),
+        "k7_inside_spread": all(stages["K7"]["inside_spread"].values()),
         "kc_within_yardstick_for_every_seed": bool(np.all(np.abs(kc_gap) <= yardstick)),
     }
     verdict["defaults_explain_the_difference"] = all(verdict.values())
@@ -86,8 +86,8 @@ def summarise(runs: Mapping[str, Mapping[int, Mapping[str, Any]]]) -> dict[str, 
         "yardstick": yardstick,
         "gap": gap,
         "gap_over_yardstick": gap / yardstick,
-        "share_left_after_k6": float(
-            (final["K6"].mean() - final[TORCH_STAGE].mean()) / gap
+        "share_left_after_k7": float(
+            (final["K7"].mean() - final[TORCH_STAGE].mean()) / gap
         ),
         "stages": stages,
         "kc_minus_torch_by_seed": [float(x) for x in kc_gap],
