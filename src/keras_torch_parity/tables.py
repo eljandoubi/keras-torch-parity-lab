@@ -32,6 +32,12 @@ def _yes(flag: bool) -> str:
     return "yes" if flag else "no"
 
 
+def _and(items: list[str]) -> str:
+    if len(items) == 1:
+        return items[0]
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
 def parity_table(parity: dict[str, Any]) -> str:
     """Largest logit and gradient differences of each build over the three seeds."""
     rows = []
@@ -104,10 +110,11 @@ def defaults_sentence(defaults: dict[str, Any]) -> str:
     rows = defaults["rows"]
     differ = [r for r in rows if not r["same"]]
     loose = [r["id"] for r in differ if not r["stage"]]
+    rest = f", and the others are {_and(loose)}" if loose else ""
     return (
         f"Of the {len(rows)} items, {len(differ)} differ between the two libraries and "
-        f"{len(rows) - len(differ)} agree. {len(differ) - len(loose)} of the differing "
-        f"items have a stage in P3, and the others are {', '.join(loose)}."
+        f"{len(rows) - len(differ)} agree. Of the {len(differ)} that differ, the "
+        f"stages of P3 cover {len(differ) - len(loose)}{rest}."
     )
 
 
@@ -233,9 +240,15 @@ def shuffle_table(pipe: dict[str, Any]) -> str:
 def export_sentence(pipe: dict[str, Any]) -> str:
     """One sentence on the reloaded SavedModel against the in-memory model."""
     export = pipe["export"]
+    if export["max_abs_difference"] == 0:
+        gap = "gives exactly the same outputs as the in-memory model"
+    else:
+        gap = (
+            "differs from the in-memory model by at most "
+            f"{_sci(export['max_abs_difference'])}"
+        )
     return (
-        f"The SavedModel reloaded in a fresh process differs from the in-memory model "
-        f"by at most {_sci(export['max_abs_difference'])} on {export['rows']} "
+        f"The SavedModel reloaded in a fresh process {gap} on {export['rows']} "
         f"validation sequences (tolerance {_sci(export['tolerance'])})."
     )
 
@@ -262,6 +275,24 @@ def timing_table(pipe: dict[str, Any]) -> str:
     return _table(header, rows)
 
 
+def speed_sentence(pipe: dict[str, Any]) -> str:
+    """Keras eager and the fastest TensorFlow configuration against PyTorch eager."""
+    parts = []
+    for key, block in pipe["timings"].items():
+        size = key.removeprefix("batch_")
+        measured = block["measured"]
+        base = measured["PyTorch eager"]["median_ms"]
+        others = [name for name in measured if name != "PyTorch eager"]
+        fastest = min(others, key=lambda name: measured[name]["median_ms"])
+        parts.append(
+            f"at batch size {size}, Keras eager takes "
+            f"{measured['Keras eager']['median_ms'] / base:.1f} times as long and the "
+            f"fastest TensorFlow configuration, `{fastest}`, "
+            f"{measured[fastest]['median_ms'] / base:.2f} times"
+        )
+    return "Relative to PyTorch eager, " + "; ".join(parts) + "."
+
+
 def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
     """Three plain sentences with the numbers that matter most."""
     aligned = [r for r in parity["rows"] if r["build"] == "aligned"]
@@ -270,6 +301,17 @@ def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
     stages = recipe["stages"]
     removed = sum(stages[s]["share_removed"] for s in CHAIN[1:])
     verdict = recipe["verdict"]["defaults_explain_the_difference"]
+    kc_worst = max(abs(gap) for gap in recipe["kc_minus_torch_by_seed"])
+    outside = [str(s) for s, ok in stages["K7"]["inside_spread"].items() if not ok]
+    if verdict:
+        ending = "so by the protocol's rule the defaults do explain the difference."
+    else:
+        unit = "step" if len(outside) == 1 else "steps"
+        failure = f"fails at {unit} {_and(outside)}" if outside else "is not met"
+        ending = (
+            f"but the protocol's rule {failure}, so by that rule the defaults do "
+            f"not explain the difference."
+        )
     return [
         f"With every numeric choice taken from the spec, the Keras and PyTorch models "
         f"give the same logits to within {_sci(logit)} and the same gradients to "
@@ -278,11 +320,9 @@ def headlines(parity: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
         f"of {stages['K0']['final']['mean']:.3f} nats per symbol and PyTorch at "
         f"{stages['T']['final']['mean']:.3f}, a gap of {recipe['gap']:.3f} that is "
         f"{recipe['gap_over_yardstick']:.1f} times the spread between PyTorch seeds.",
-        f"Setting the listed defaults one at a time removes {removed * 100:.0f}% of "
-        f"that gap, and Keras trained from the PyTorch initial weights ends "
-        f"{stages['KC']['minus_torch']['mean']:+.3f} from PyTorch, so by the rule of "
-        f"the protocol the listed defaults {'do' if verdict else 'do not'} explain "
-        f"the difference.",
+        f"Setting the listed defaults removes {removed * 100:.0f}% of the gap, and "
+        f"Keras trained from the PyTorch weights ends within {_sci(kc_worst)} of "
+        f"PyTorch, {ending}",
     ]
 
 
@@ -303,18 +343,45 @@ def equality_sentence(pipe: dict[str, Any]) -> str:
     total = sum(r["reference_batches"] for r in seeds)
     equal = sum(min(r["tf_equal_reference"], r["torch_equal_reference"]) for r in seeds)
     return (
-        f"The `tf.data` pipeline and the `DataLoader` gave {equal} of {total} batches "
-        f"equal to the reference over {len(seeds)} seeds and two epochs."
+        f"The `tf.data` pipeline and the `DataLoader` gave {equal:,} of {total:,} "
+        f"batches equal to the reference over {len(seeds)} seeds and two epochs."
+    )
+
+
+def data_sentence(summary: dict[str, Any]) -> str:
+    """Rows visited and skipped by the split, and the vocabulary, from data_summary."""
+    skipped = summary["visited"] - summary["kept"]
+    return (
+        f"The split visited {summary['visited']:,} of the {summary['table_rows']:,} "
+        f"rows of the table and skipped {skipped} of them, "
+        f"{summary['share_skipped'] * 100:.2f}%: {summary['conversion_failed']} "
+        f"conversions failed and {summary['too_long']} molecules had more than 65 "
+        f"symbols. That gives a vocabulary of {summary['vocabulary_size']} symbols, "
+        f"and {summary['unknown_symbols_in_validation']} validation symbols fall "
+        f"outside it."
+    )
+
+
+def init_sentence(check: dict[str, Any]) -> str:
+    """How close the initial weights of the last Keras stage are to PyTorch's."""
+    return (
+        f"At step 0, stage {check['stage']} has for each of the "
+        f"{check['large_tensors']} tensors of at least {check['min_entries']:,} "
+        f"entries a standard deviation within "
+        f"{check['worst_large_deviation'] * 100:.1f}% of the PyTorch one, over the "
+        f"{len(check['seeds'])} seeds, and its {check['constant_tensors']} constant "
+        f"tensors {'equal' if check['constants_equal'] else 'do not equal'} the "
+        f"PyTorch ones."
     )
 
 
 def kc_sentence(recipe: dict[str, Any]) -> str:
     """KC minus T at the last step for each seed, next to the yardstick."""
-    gaps = ", ".join(f"{gap:+.3f}" for gap in recipe["kc_minus_torch_by_seed"])
+    gaps = ", ".join(f"{gap:+.1e}" for gap in recipe["kc_minus_torch_by_seed"])
     worst = max(recipe["kc_train_loss_max_difference_by_seed"])
     return (
         f"KC minus T at step 200, seed by seed, is {gaps}; the yardstick is "
-        f"{recipe['yardstick']:.3f}. Over all {recipe['steps'][-1]} steps of every "
+        f"{recipe['yardstick']:.4f}. Over all {recipe['steps'][-1]} steps of every "
         f"seed, the training loss of KC differs from that of T by at most "
         f"{_sci(worst)}."
     )
@@ -360,8 +427,10 @@ def all_tables(results: Path) -> dict[str, str]:
         "p2_summary": defaults_sentence(defaults),
         "p2_embedding": embedding_sentence(defaults),
         "p2_defaults": defaults_table(defaults),
+        "p3_data": data_sentence(read_json(results / "data_summary.json")),
         "p3_setup": setup_sentence(recipe),
         "p3_kc": kc_sentence(recipe),
+        "p3_init": init_sentence(read_json(results / "init_check.json")),
         "p3_timing": timing_sentence(recipe),
         "p3_final": final_loss_table(recipe),
         "p3_attribution": attribution_table(recipe),
@@ -369,5 +438,6 @@ def all_tables(results: Path) -> dict[str, str]:
         "p4_pipelines": pipeline_table(pipe),
         "p4_shuffles": shuffle_table(pipe),
         "p4_export": export_sentence(pipe),
+        "p4_speed": speed_sentence(pipe),
         "p4_timings": timing_table(pipe),
     }

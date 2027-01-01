@@ -1,0 +1,101 @@
+"""Each sentence of the README Results that is not generated, checked on results/."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from keras_torch_parity.recipe import keras_stages
+from keras_torch_parity.results import read_json
+from keras_torch_parity.spec import ModelSpec
+
+RESULTS = Path(__file__).resolve().parents[1] / "results"
+PARITY = read_json(RESULTS / "parity.json")
+RECIPE = read_json(RESULTS / "recipe.json")
+STAGES = RECIPE["stages"]
+YARDSTICK = RECIPE["yardstick"]
+
+
+def logit_max(build: str, variant: str = "scratch") -> float:
+    rows = [r for r in PARITY["rows"] if r["build"] == build]
+    return max(r["max_abs_logit_difference"] for r in rows if r["variant"] == variant)
+
+
+def mean(stage: str) -> float:
+    return STAGES[stage]["final"]["mean"]
+
+
+def test_aligned_builds_pass_both_tolerances_for_both_variants():
+    rows = [r for r in PARITY["rows"] if r["build"] == "aligned"]
+    assert len(rows) == 6
+    assert all(r["logit_within_tolerance"] for r in rows)
+    assert all(r["gradient_within_tolerance"] for r in rows)
+
+
+def test_the_layer_norm_epsilon_alone_gives_the_library_default_logit_difference():
+    epsilon, library = logit_max("change:layer_norm_eps"), logit_max("library_defaults")
+    assert epsilon == pytest.approx(library, rel=0.01)
+    assert library > PARITY["tolerances"]["logit"]
+
+
+def test_the_single_changes_sort_as_the_cause_paragraph_says():
+    tolerance = PARITY["tolerances"]["logit"]
+    changes = ["attention_scale", "gelu_tanh", "layer_norm_eps", "mask_value"]
+    changes.append("softmax_float64")
+    largest = {name: logit_max(f"change:{name}") for name in changes}
+    assert max(largest, key=lambda name: largest[name]) == "attention_scale"
+    assert largest["gelu_tanh"] > tolerance
+    assert largest["mask_value"] < tolerance
+    assert largest["softmax_float64"] < tolerance
+
+
+def test_there_are_ten_stages_and_their_batches_are_equal_for_every_seed():
+    assert len(STAGES) == 10
+    assert all(RECIPE["batch_digests_equal_by_seed"].values())
+
+
+def test_keras_defaults_spread_more_and_the_torch_initialisers_do_not():
+    torch_std = STAGES["T"]["final"]["std"]
+    for stage in ("K0", "K1", "K2"):
+        assert STAGES[stage]["final"]["std"] > 5 * torch_std
+    for stage in ("K4", "K5", "K6", "K7"):
+        assert STAGES[stage]["final"]["std"] < 2 * torch_std
+
+
+def test_k2_and_k3_cancel_and_k4_closes_most_of_what_is_left():
+    assert STAGES["K2"]["change_from_previous"]["mean"] > 0
+    assert STAGES["K3"]["change_from_previous"]["mean"] < 0
+    assert abs(mean("K3") - mean("K1")) < YARDSTICK
+    assert mean("K3") - mean("K4") > 0.5 * (mean("K3") - mean("T"))
+
+
+def test_k5_k6_and_k7_each_move_the_mean_by_less_than_the_yardstick():
+    for stage in ("K5", "K6", "K7"):
+        assert abs(STAGES[stage]["change_from_previous"]["mean"]) < YARDSTICK
+
+
+def test_k1_has_a_positive_share_and_an_interval_that_contains_zero():
+    change = STAGES["K1"]["change_from_previous"]
+    assert STAGES["K1"]["share_removed"] > 0
+    assert change["ci_low"] < 0 < change["ci_high"]
+
+
+def test_the_rule_fails_at_step_100_only_where_the_torch_seeds_are_closest():
+    inside = STAGES["K7"]["inside_spread"]
+    assert inside == {"100": False, "150": True, "200": True}
+    spread = RECIPE["spread_by_step"]
+    steps = RECIPE["steps"]
+    assert steps[spread.index(min(spread))] == 100
+    assert RECIPE["verdict"]["defaults_explain_the_difference"] is False
+
+
+def test_kc_differs_from_k7_only_in_the_copied_initial_weights():
+    stages = keras_stages(ModelSpec(vocab_size=11))
+    assert replace(stages["KC"], name="K7", torch_weights=False) == stages["K7"]
+
+
+def test_the_initial_weights_of_k7_match_the_torch_statistics():
+    check = read_json(RESULTS / "init_check.json")
+    assert check["stage"] == "K7"
+    assert check["worst_large_deviation"] < 0.03
+    assert check["constants_equal"]

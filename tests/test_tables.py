@@ -122,12 +122,30 @@ def test_export_sentence_and_timing_table():
         "The SavedModel reloaded in a fresh process differs from the in-memory "
         "model by at most 2.4e-07 on 64 validation sequences (tolerance 1.0e-05)."
     )
+    exact = pipe()
+    exact["export"]["max_abs_difference"] = 0.0
+    assert tables.export_sentence(exact) == (
+        "The SavedModel reloaded in a fresh process gives exactly the same outputs "
+        "as the in-memory model on 64 validation sequences (tolerance 1.0e-05)."
+    )
     lines = tables.timing_table(pipe()).splitlines()
     assert lines[2] == "| 1 | PyTorch eager | 10.0 | 1.00 | 5.0 |"
     assert lines[3] == "| 1 | Keras eager | 25.0 | 2.50 | 5.5 |"
     assert (
         lines[4]
         == "| 1 | tf.function jit_compile | not run | none | RuntimeError: none |"
+    )
+
+
+def test_speed_sentence_names_the_fastest_tensorflow_configuration():
+    payload = pipe()
+    payload["timings"]["batch_1"]["measured"]["tf.function"] = {
+        "median_ms": 12.0,
+        "load1_mean": 5.2,
+    }
+    assert tables.speed_sentence(payload) == (
+        "Relative to PyTorch eager, at batch size 1, Keras eager takes 2.5 times as "
+        "long and the fastest TensorFlow configuration, `tf.function`, 1.20 times."
     )
 
 
@@ -144,17 +162,24 @@ def test_headlines_by_hand():
         "times the spread between PyTorch seeds."
     )
     assert third == (
-        "Setting the listed defaults one at a time removes 90% of that gap, and Keras "
-        "trained from the PyTorch initial weights ends +0.013 from PyTorch, so by the "
-        "rule of the protocol the listed defaults do explain the difference."
+        "Setting the listed defaults removes 90% of the gap, and Keras trained from "
+        "the PyTorch weights ends within 5.0e-02 of PyTorch, so by the protocol's "
+        "rule the defaults do explain the difference."
     )
 
 
-def test_headline_says_do_not_when_the_rule_fails():
+def test_headline_names_the_failing_step_when_the_rule_fails():
     runs = make_runs(k7_offset_at_100=0.5)
     assert tables.headlines(parity_rows(), summarise(runs))[2].endswith(
-        "the listed defaults do not explain the difference."
+        "but the protocol's rule fails at step 100, so by that rule the defaults "
+        "do not explain the difference."
     )
+
+
+def test_and_joins_one_two_and_three_items():
+    assert tables._and(["100"]) == "100"
+    assert tables._and(["100", "150"]) == "100 and 150"
+    assert tables._and(["100", "150", "200"]) == "100, 150 and 200"
 
 
 def test_epsilon_and_equality_sentences():
@@ -183,12 +208,54 @@ def recipe_with_setup():
     return recipe
 
 
+DATA_SUMMARY = {
+    "visited": 22024,
+    "kept": 22000,
+    "table_rows": 249455,
+    "share_skipped": 24 / 22024,
+    "conversion_failed": 0,
+    "too_long": 24,
+    "vocabulary_size": 81,
+    "unknown_symbols_in_validation": 0,
+}
+
+
+def test_data_sentence_by_hand():
+    assert tables.data_sentence(DATA_SUMMARY) == (
+        "The split visited 22,024 of the 249,455 rows of the table and skipped 24 of "
+        "them, 0.11%: 0 conversions failed and 24 molecules had more than 65 symbols. "
+        "That gives a vocabulary of 81 symbols, and 0 validation symbols fall "
+        "outside it."
+    )
+
+
+INIT_CHECK = {
+    "stage": "K7",
+    "seeds": [0, 1, 2],
+    "min_entries": 8000,
+    "large_tensors": 23,
+    "worst_large_deviation": 0.0184,
+    "constant_tensors": 30,
+    "constants_equal": True,
+}
+
+
+def test_init_sentence_by_hand():
+    assert tables.init_sentence(INIT_CHECK) == (
+        "At step 0, stage K7 has for each of the 23 tensors of at least 8,000 "
+        "entries a standard deviation within 1.8% of the PyTorch one, over the 3 "
+        "seeds, and its 30 constant tensors equal the PyTorch ones."
+    )
+    unequal = dict(INIT_CHECK, constants_equal=False)
+    assert tables.init_sentence(unequal).endswith("do not equal the PyTorch ones.")
+
+
 def test_kc_sentence_by_hand():
     runs = make_runs()
     runs["KC"][1]["train_loss"][5] += 0.002
     assert tables.kc_sentence(summarise(runs)) == (
-        "KC minus T at step 200, seed by seed, is +0.020, -0.030, +0.050; the "
-        "yardstick is 0.100. Over all 200 steps of every seed, the training loss "
+        "KC minus T at step 200, seed by seed, is +2.0e-02, -3.0e-02, +5.0e-02; the "
+        "yardstick is 0.1000. Over all 200 steps of every seed, the training loss "
         "of KC differs from that of T by at most 2.0e-03."
     )
 
@@ -230,8 +297,8 @@ def defaults_payload():
 
 def test_defaults_sentences_by_hand():
     assert tables.defaults_sentence(defaults_payload()) == (
-        "Of the 3 items, 2 differ between the two libraries and 1 agree. 1 of the "
-        "differing items have a stage in P3, and the others are D9."
+        "Of the 3 items, 2 differ between the two libraries and 1 agree. Of the 2 "
+        "that differ, the stages of P3 cover 1, and the others are D9."
     )
     assert tables.embedding_sentence(defaults_payload()) == (
         "After one Adam step from zero with learning rate 0.1, an embedding row whose "
@@ -240,12 +307,14 @@ def test_defaults_sentences_by_hand():
     )
 
 
-def test_all_tables_reads_the_four_result_files(tmp_path):
+def test_all_tables_reads_the_result_files(tmp_path):
     files = {
         "parity.json": parity_rows(),
         "recipe.json": recipe_with_setup(),
         "pipeline_export.json": pipe(),
         "defaults.json": defaults_payload(),
+        "data_summary.json": DATA_SUMMARY,
+        "init_check.json": INIT_CHECK,
     }
     for name, payload in files.items():
         (tmp_path / name).write_text(json.dumps(payload))
