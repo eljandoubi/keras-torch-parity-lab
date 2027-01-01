@@ -1,0 +1,298 @@
+{
+  "initialisation_closed_forms": {
+    "keras.attention.bias": {
+      "bound": 0.0,
+      "std": 0.0
+    },
+    "keras.attention.kernel": {
+      "bound": 0.07654655446197431,
+      "std": 0.044194173824159216
+    },
+    "keras.dense.bias": {
+      "bound": 0.0,
+      "std": 0.0
+    },
+    "keras.dense.kernel": {
+      "bound": 0.04841229182759271,
+      "std": 0.027950849718747374
+    },
+    "keras.embedding": {
+      "bound": 0.05,
+      "std": 0.02886751345948129
+    },
+    "torch.attention.bias": {
+      "bound": 0.0,
+      "std": 0.0
+    },
+    "torch.attention.in_proj": {
+      "bound": 0.05412658773652741,
+      "std": 0.03125
+    },
+    "torch.attention.out_proj": {
+      "bound": 0.044194173824159216,
+      "std": 0.02551551815399144
+    },
+    "torch.embedding": {
+      "bound": Infinity,
+      "std": 1.0
+    },
+    "torch.linear.bias": {
+      "bound": 0.044194173824159216,
+      "std": 0.02551551815399144
+    },
+    "torch.linear.kernel": {
+      "bound": 0.044194173824159216,
+      "std": 0.02551551815399144
+    }
+  },
+  "initialisation_samples": {
+    "keras.attention.bias": {
+      "max": 0.0,
+      "min": 0.0,
+      "std": 0.0
+    },
+    "keras.attention.kernel": {
+      "max": 0.07654645293951035,
+      "min": -0.07654651999473572,
+      "std": 0.04420805722475052
+    },
+    "keras.dense.bias": {
+      "max": 0.0,
+      "min": 0.0,
+      "std": 0.0
+    },
+    "keras.dense.kernel": {
+      "max": 0.04841209948062897,
+      "min": -0.048412177711725235,
+      "std": 0.02793469838798046
+    },
+    "keras.embedding": {
+      "max": 0.04999995604157448,
+      "min": -0.049999892711639404,
+      "std": 0.028872843831777573
+    },
+    "torch.attention.bias": {
+      "max": 0.0,
+      "min": 0.0,
+      "std": 0.0
+    },
+    "torch.attention.in_proj": {
+      "max": 0.05412636697292328,
+      "min": -0.0541265532374382,
+      "std": 0.031278375536203384
+    },
+    "torch.attention.out_proj": {
+      "max": 0.04419340938329697,
+      "min": -0.04419407993555069,
+      "std": 0.02550330013036728
+    },
+    "torch.embedding": {
+      "max": 4.687920093536377,
+      "min": -4.805185794830322,
+      "std": 0.9988864660263062
+    },
+    "torch.linear.bias": {
+      "max": 0.04414169117808342,
+      "min": -0.04419165849685669,
+      "std": 0.025634000077843666
+    },
+    "torch.linear.kernel": {
+      "max": 0.04419408366084099,
+      "min": -0.04419415816664696,
+      "std": 0.025512157008051872
+    }
+  },
+  "one_adam_step_from_2_with_gradient_1_lr_0.1_eps_0.5": {
+    "keras": 1.9932516813278198,
+    "torch": 1.931333303451538
+  },
+  "rows": [
+    {
+      "id": "D1",
+      "item": "LayerNorm epsilon",
+      "keras": "0.001",
+      "same": false,
+      "stage": "K1",
+      "torch": "1e-05"
+    },
+    {
+      "id": "D2",
+      "item": "Dense or Linear kernel",
+      "keras": "U(-b, b), b = sqrt(6/(fan_in+fan_out))",
+      "same": false,
+      "stage": "K2",
+      "torch": "U(-b, b), b = 1/sqrt(fan_in)"
+    },
+    {
+      "id": "D3",
+      "item": "Dense or Linear bias",
+      "keras": "zeros",
+      "same": false,
+      "stage": "K2",
+      "torch": "U(-b, b), b = 1/sqrt(fan_in)"
+    },
+    {
+      "id": "D4",
+      "item": "Attention projections",
+      "keras": "all four U(-b, b), b = sqrt(6/(2d)); biases 0",
+      "same": false,
+      "stage": "K2",
+      "torch": "in U(-b, b), b = sqrt(6/(4d)); out U(-b, b), b = 1/sqrt(d); biases 0"
+    },
+    {
+      "id": "D5",
+      "item": "Embedding",
+      "keras": "U(-0.05, 0.05)",
+      "same": false,
+      "stage": "K3",
+      "torch": "normal, mean 0, std 1"
+    },
+    {
+      "id": "D6",
+      "item": "Output layer",
+      "keras": "as Dense, b = sqrt(6/(d+vocab))",
+      "same": false,
+      "stage": "K4",
+      "torch": "as Linear, b = 1/sqrt(d)"
+    },
+    {
+      "id": "D7",
+      "item": "Adam epsilon",
+      "keras": "1e-07",
+      "same": false,
+      "stage": "K5",
+      "torch": "1e-08"
+    },
+    {
+      "id": "D8",
+      "item": "Adam betas",
+      "keras": "(0.9, 0.999)",
+      "same": true,
+      "stage": "",
+      "torch": "(0.9, 0.999)"
+    },
+    {
+      "id": "D9",
+      "item": "Where epsilon enters",
+      "keras": "added to sqrt(v) before the step size correction",
+      "same": false,
+      "stage": "",
+      "torch": "added after the bias correction of v"
+    },
+    {
+      "id": "D10",
+      "item": "AdamW weight decay",
+      "keras": "0.004",
+      "same": false,
+      "stage": "K6",
+      "torch": "0.01"
+    },
+    {
+      "id": "D11",
+      "item": "Decay decoupled from the gradient",
+      "keras": "yes",
+      "same": true,
+      "stage": "",
+      "torch": "yes"
+    },
+    {
+      "id": "D12",
+      "item": "Decay scaled by the learning rate",
+      "keras": "yes",
+      "same": true,
+      "stage": "",
+      "torch": "yes"
+    },
+    {
+      "id": "D13",
+      "item": "Variables that decay",
+      "keras": "all variables",
+      "same": true,
+      "stage": "",
+      "torch": "all parameters"
+    },
+    {
+      "id": "D14",
+      "item": "GELU form",
+      "keras": "exact (erf)",
+      "same": true,
+      "stage": "",
+      "torch": "exact (erf)"
+    },
+    {
+      "id": "D15",
+      "item": "Attention dropout rate",
+      "keras": "0",
+      "same": true,
+      "stage": "",
+      "torch": "0"
+    },
+    {
+      "id": "D16",
+      "item": "Attention dropout placement",
+      "keras": "on the softmax output",
+      "same": true,
+      "stage": "",
+      "torch": "on the softmax output"
+    },
+    {
+      "id": "D17",
+      "item": "Attention mask constant",
+      "keras": "-2.3727e+38 fused, -1e+09 Softmax layer",
+      "same": false,
+      "stage": "",
+      "torch": "-inf"
+    },
+    {
+      "id": "D18",
+      "item": "Softmax precision for float32 scores",
+      "keras": "float32",
+      "same": true,
+      "stage": "",
+      "torch": "float32"
+    },
+    {
+      "id": "D19",
+      "item": "Learning rate",
+      "keras": "0.001",
+      "same": true,
+      "stage": "",
+      "torch": "0.001"
+    }
+  ],
+  "source_checks": {
+    "keras GlorotUniform limit is sqrt(6 / (fan_in + fan_out))": true,
+    "keras applies attention dropout after the softmax": true,
+    "keras epsilon is added to sqrt(v) before the step size correction": true,
+    "keras fused attention softmax runs in at least float32": true,
+    "keras weight decay subtracts variable * wd * lr before the update": true,
+    "torch Embedding is normal_ with mean 0 and std 1": true,
+    "torch Linear bias is uniform in 1/sqrt(fan_in)": true,
+    "torch Linear kernel is kaiming_uniform_ with a=sqrt(5)": true,
+    "torch applies attention dropout to the softmax output": true,
+    "torch attention biases are zero": true,
+    "torch attention input projection is xavier_uniform_": true,
+    "torch attention mask becomes minus infinity": true,
+    "torch epsilon is added after the second moment bias correction": true,
+    "torch weight decay multiplies the weight by 1 - lr * weight_decay": true
+  },
+  "versions": {
+    "keras": "3.16.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "selfies": "2.2.0",
+    "tensorflow": "2.22.1",
+    "torch": "2.16.0"
+  },
+  "zero_gradient_step_kernel_bias_mean": {
+    "keras": [
+      0.9995999932289124,
+      0.9995999932289124
+    ],
+    "torch": [
+      0.9990000128746033,
+      0.9990000128746033
+    ]
+  }
+}
