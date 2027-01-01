@@ -84,6 +84,14 @@ def test_all_three_conditions_met_explains_the_difference():
     }
 
 
+def test_training_loss_gap_between_kc_and_t_is_the_largest_over_steps():
+    runs = make_runs()
+    runs["KC"][1]["train_loss"][3] += 0.004
+    runs["KC"][1]["train_loss"][7] -= 0.001
+    gaps = summarise(runs)["kc_train_loss_max_difference_by_seed"]
+    assert gaps == pytest.approx([0.0, 0.004, 0.0])
+
+
 def test_kc_further_than_the_yardstick_for_one_seed_fails():
     runs = make_runs()
     runs["KC"][2]["val_loss"][-1] = FINAL["T"][2] + 0.15

@@ -69,6 +69,15 @@ def summarise(runs: Mapping[str, Mapping[int, Mapping[str, Any]]]) -> dict[str, 
         }
         stages[stage] = entry
     kc_gap = final["KC"] - final[TORCH_STAGE]
+    train_gap = [
+        float(
+            np.abs(
+                np.array(runs["KC"][seed]["train_loss"])
+                - np.array(runs[TORCH_STAGE][seed]["train_loss"])
+            ).max()
+        )
+        for seed in seeds
+    ]
     digests = {
         str(seed): len({runs[stage][seed]["batch_digest"] for stage in ALL_STAGES}) == 1
         for seed in seeds
@@ -91,6 +100,7 @@ def summarise(runs: Mapping[str, Mapping[int, Mapping[str, Any]]]) -> dict[str, 
         ),
         "stages": stages,
         "kc_minus_torch_by_seed": [float(x) for x in kc_gap],
+        "kc_train_loss_max_difference_by_seed": train_gap,
         "batch_digests_equal_by_seed": digests,
         "verdict": verdict,
         "resamples": RESAMPLES,

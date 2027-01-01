@@ -183,6 +183,16 @@ def recipe_with_setup():
     return recipe
 
 
+def test_kc_sentence_by_hand():
+    runs = make_runs()
+    runs["KC"][1]["train_loss"][5] += 0.002
+    assert tables.kc_sentence(summarise(runs)) == (
+        "KC minus T at step 200, seed by seed, is +0.020, -0.030, +0.050; the "
+        "yardstick is 0.100. Over all 200 steps of every seed, the training loss "
+        "of KC differs from that of T by at most 2.0e-03."
+    )
+
+
 def test_setup_and_timing_sentences():
     recipe = recipe_with_setup()
     assert tables.setup_sentence(recipe) == (
@@ -196,15 +206,46 @@ def test_setup_and_timing_sentences():
     )
 
 
+def defaults_payload():
+    def row(row_id, same, stage):
+        return {
+            "id": row_id,
+            "item": "x",
+            "torch": "a",
+            "keras": "b",
+            "same": same,
+            "stage": stage,
+        }
+
+    return {
+        "versions": {"torch": "9.1.0", "keras": "8.2.0"},
+        "rows": [row("D1", False, "K1"), row("D8", True, ""), row("D9", False, "")],
+        "embedding_adam_step_from_zero_lr_0.1_ids_1_2_4": {
+            "repeats": [1, 2, 4],
+            "torch": [-0.1, -0.1, -0.1],
+            "keras": [-0.1, -0.14142, -0.2],
+        },
+    }
+
+
+def test_defaults_sentences_by_hand():
+    assert tables.defaults_sentence(defaults_payload()) == (
+        "Of the 3 items, 2 differ between the two libraries and 1 agree. 1 of the "
+        "differing items have a stage in P3, and the others are D9."
+    )
+    assert tables.embedding_sentence(defaults_payload()) == (
+        "After one Adam step from zero with learning rate 0.1, an embedding row whose "
+        "id occurs 1, 2 and 4 times in a batch sits at -0.1000, -0.1000, -0.1000 in "
+        "PyTorch and at -0.1000, -0.1414, -0.2000 in Keras."
+    )
+
+
 def test_all_tables_reads_the_four_result_files(tmp_path):
     files = {
         "parity.json": parity_rows(),
         "recipe.json": recipe_with_setup(),
         "pipeline_export.json": pipe(),
-        "defaults.json": {
-            "versions": {"torch": "9.1.0", "keras": "8.2.0"},
-            "rows": [],
-        },
+        "defaults.json": defaults_payload(),
     }
     for name, payload in files.items():
         (tmp_path / name).write_text(json.dumps(payload))
@@ -213,7 +254,11 @@ def test_all_tables_reads_the_four_result_files(tmp_path):
     assert {
         "p1_parity",
         "p1_causes",
+        "p2_summary",
+        "p2_embedding",
         "p2_defaults",
+        "p3_setup",
+        "p3_timing",
         "p3_final",
         "p3_attribution",
     } <= set(found)

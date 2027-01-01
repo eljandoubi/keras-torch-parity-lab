@@ -99,6 +99,33 @@ def defaults_table(defaults: dict[str, Any]) -> str:
     return _table(header, rows)
 
 
+def defaults_sentence(defaults: dict[str, Any]) -> str:
+    """How many items of the defaults table differ and how many have a stage."""
+    rows = defaults["rows"]
+    differ = [r for r in rows if not r["same"]]
+    loose = [r["id"] for r in differ if not r["stage"]]
+    return (
+        f"Of the {len(rows)} items, {len(differ)} differ between the two libraries and "
+        f"{len(rows) - len(differ)} agree. {len(differ) - len(loose)} of the differing "
+        f"items have a stage in P3, and the others are {', '.join(loose)}."
+    )
+
+
+def embedding_sentence(defaults: dict[str, Any]) -> str:
+    """First Adam step of an embedding row whose id is repeated, in both libraries."""
+    steps = defaults["embedding_adam_step_from_zero_lr_0.1_ids_1_2_4"]
+    counts = [str(n) for n in steps["repeats"]]
+
+    def join(values: list[float]) -> str:
+        return ", ".join(f"{v:.4f}" for v in values)
+
+    return (
+        f"After one Adam step from zero with learning rate 0.1, an embedding row whose "
+        f"id occurs {', '.join(counts[:-1])} and {counts[-1]} times in a batch sits at "
+        f"{join(steps['torch'])} in PyTorch and at {join(steps['keras'])} in Keras."
+    )
+
+
 def _loss(value: float) -> str:
     return f"{value:.4f}"
 
@@ -281,6 +308,18 @@ def equality_sentence(pipe: dict[str, Any]) -> str:
     )
 
 
+def kc_sentence(recipe: dict[str, Any]) -> str:
+    """KC minus T at the last step for each seed, next to the yardstick."""
+    gaps = ", ".join(f"{gap:+.3f}" for gap in recipe["kc_minus_torch_by_seed"])
+    worst = max(recipe["kc_train_loss_max_difference_by_seed"])
+    return (
+        f"KC minus T at step 200, seed by seed, is {gaps}; the yardstick is "
+        f"{recipe['yardstick']:.3f}. Over all {recipe['steps'][-1]} steps of every "
+        f"seed, the training loss of KC differs from that of T by at most "
+        f"{_sci(worst)}."
+    )
+
+
 def setup_sentence(recipe: dict[str, Any]) -> str:
     """Size of the model and of one run, from the setup block of recipe.json."""
     s = recipe["setup"]
@@ -311,14 +350,18 @@ def all_tables(results: Path) -> dict[str, str]:
     parity = read_json(results / "parity.json")
     recipe = read_json(results / "recipe.json")
     pipe = read_json(results / "pipeline_export.json")
+    defaults = read_json(results / "defaults.json")
     lead = dict(enumerate(headlines(parity, recipe), start=1))
     return {
         **{f"headline_{n}": text for n, text in lead.items()},
         "p1_epsilon": epsilon_sentence(parity),
         "p1_parity": parity_table(parity),
         "p1_causes": cause_table(parity),
-        "p2_defaults": defaults_table(read_json(results / "defaults.json")),
+        "p2_summary": defaults_sentence(defaults),
+        "p2_embedding": embedding_sentence(defaults),
+        "p2_defaults": defaults_table(defaults),
         "p3_setup": setup_sentence(recipe),
+        "p3_kc": kc_sentence(recipe),
         "p3_timing": timing_sentence(recipe),
         "p3_final": final_loss_table(recipe),
         "p3_attribution": attribution_table(recipe),
