@@ -14,7 +14,7 @@ VARIANTS = ("scratch", "builtin")
 INIT_STYLES = ("keras", "torch")
 
 
-def keras_default(function: Any, name: str) -> Any:
+def signature_default(function: Any, name: str) -> Any:
     """Default of one argument, read from the signature of an installed callable."""
     return inspect.signature(function).parameters[name].default
 
@@ -51,8 +51,8 @@ class TfOptions:
     @classmethod
     def library_defaults(cls, spec: ModelSpec) -> "TfOptions":
         """LayerNorm epsilon and GELU form left at what Keras uses."""
-        eps = keras_default(keras.layers.LayerNormalization.__init__, "epsilon")
-        approximate = keras_default(keras.activations.gelu, "approximate")
+        eps = signature_default(keras.layers.LayerNormalization.__init__, "epsilon")
+        approximate = signature_default(keras.activations.gelu, "approximate")
         return replace(
             cls.aligned(spec), layer_norm_eps=eps, gelu_approximate=approximate
         )

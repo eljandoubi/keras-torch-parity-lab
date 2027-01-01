@@ -10,7 +10,7 @@ import torch
 
 from . import mapping
 from .spec import ModelSpec
-from .tf_model import TfDecoder, TfOptions, keras_default
+from .tf_model import TfDecoder, TfOptions, signature_default
 from .tf_model import next_symbol_loss as tf_loss
 from .torch_model import TorchDecoder
 from .torch_model import next_symbol_loss as torch_loss
@@ -106,7 +106,7 @@ def compare(
 
 def single_setting_changes(spec: ModelSpec, aligned: TfOptions) -> dict[str, TfOptions]:
     """Aligned options with exactly one setting moved, for the cause search."""
-    eps = keras_default(keras.layers.LayerNormalization.__init__, "epsilon")
+    eps = signature_default(keras.layers.LayerNormalization.__init__, "epsilon")
     return {
         "layer_norm_eps": replace(aligned, layer_norm_eps=eps),
         "gelu_tanh": replace(aligned, gelu_approximate=True),
