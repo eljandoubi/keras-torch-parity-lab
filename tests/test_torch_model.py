@@ -71,3 +71,10 @@ def test_loss_is_ln_of_vocabulary_for_equal_logits():
     total = next_symbol_loss(logits, targets, pad_id=0, reduction="sum")
     assert mean.item() == pytest.approx(math.log(4))
     assert total.item() == pytest.approx(2 * math.log(4))
+
+
+def test_the_loss_refuses_a_reduction_other_than_mean_or_sum():
+    # F.cross_entropy itself accepts "none" and returns one loss per symbol.
+    logits, targets = torch.zeros(1, 3, 4), torch.tensor([[2, 3, 0]])
+    with pytest.raises(ValueError, match="reduction"):
+        next_symbol_loss(logits, targets, pad_id=0, reduction="none")

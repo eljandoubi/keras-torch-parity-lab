@@ -16,6 +16,7 @@ from keras_torch_parity.tf_model import (
     ScratchAttention,
     TfDecoder,
     TfOptions,
+    dense_initialisers,
     next_symbol_loss,
 )
 from keras_torch_parity.torch_model import TorchDecoder
@@ -91,6 +92,19 @@ def test_loss_is_ln_of_vocabulary_for_equal_logits():
     total = next_symbol_loss(logits, targets, pad_id=0, reduction="sum").numpy()
     assert mean == pytest.approx(math.log(4))
     assert total == pytest.approx(2 * math.log(4))
+
+
+@pytest.mark.parametrize("reduction", ["none", "max"])
+def test_the_loss_refuses_a_reduction_other_than_mean_or_sum(reduction):
+    logits, targets = tf.zeros((1, 3, 4)), tf.constant([[2, 3, 0]])
+    with pytest.raises(ValueError, match="reduction"):
+        next_symbol_loss(logits, targets, pad_id=0, reduction=reduction)
+
+
+@pytest.mark.parametrize("style", ["keras", "torch"])
+def test_an_unknown_layer_kind_is_refused(style):
+    with pytest.raises(ValueError, match="kind"):
+        dense_initialisers("mlp", 8, style, 8)
 
 
 def test_tensorflow_keras_is_the_keras_package():

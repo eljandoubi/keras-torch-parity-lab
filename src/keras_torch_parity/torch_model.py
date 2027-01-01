@@ -55,6 +55,8 @@ def next_symbol_loss(
     logits: torch.Tensor, targets: torch.Tensor, pad_id: int, reduction: str = "mean"
 ) -> torch.Tensor:
     """Cross entropy in nats over the target symbols that are not padding."""
+    if reduction not in ("mean", "sum"):
+        raise ValueError(f"reduction must be 'mean' or 'sum', got {reduction!r}")
     flat_logits = logits.reshape(-1, logits.shape[-1])
     return F.cross_entropy(
         flat_logits, targets.reshape(-1), ignore_index=pad_id, reduction=reduction

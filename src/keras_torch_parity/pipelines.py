@@ -81,6 +81,8 @@ def tf_dataset(
     epochs: int = 1,
 ) -> tf.data.Dataset:
     """Tokenise and pad once, then per epoch shuffle, batch and prefetch."""
+    if epochs < 1:
+        raise ValueError(f"epochs must be at least 1, got {epochs}")
     encoded = tf_encode(tf.constant(list(strings)), tf_lookup_table(vocab), length)
     dataset = None
     for epoch in range(epochs):

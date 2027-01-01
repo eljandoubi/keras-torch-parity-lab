@@ -53,6 +53,12 @@ def test_both_pipelines_match_the_expected_batches(seed):
         np.testing.assert_array_equal(tf_batch, want)
 
 
+@pytest.mark.parametrize("epochs", [0, -1])
+def test_fewer_than_one_epoch_is_refused(epochs):
+    with pytest.raises(ValueError, match="epochs"):
+        tf_dataset(CORPUS, _vocab(), LENGTH, batch_size=3, seed=0, epochs=epochs)
+
+
 def test_a_row_longer_than_the_length_is_refused():
     with pytest.raises(Exception, match="(?i)condition|less"):
         list(tf_dataset(["[C][C][C][C][C][C]"], _vocab(), 5, batch_size=1, seed=0))

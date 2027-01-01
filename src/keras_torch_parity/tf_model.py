@@ -69,6 +69,8 @@ def _uniform(bound: float) -> keras.initializers.Initializer:
 
 def dense_initialisers(kind: str, fan_in: int, style: str, d_model: int) -> dict:
     """Dense constructor arguments that mimic a torch layer: linear, qkv or attn_out."""
+    if kind not in ("linear", "qkv", "attn_out"):
+        raise ValueError(f"unknown layer kind {kind!r}")
     if style == "keras":
         return {}
     if kind == "qkv":
@@ -260,6 +262,8 @@ def next_symbol_loss(
     logits: tf.Tensor, targets: tf.Tensor, pad_id: int, reduction: str = "mean"
 ) -> tf.Tensor:
     """Cross entropy in nats over the target symbols that are not padding."""
+    if reduction not in ("mean", "sum"):
+        raise ValueError(f"reduction must be 'mean' or 'sum', got {reduction!r}")
     per_symbol = tf.nn.sparse_softmax_cross_entropy_with_logits(
         labels=targets, logits=logits
     )
