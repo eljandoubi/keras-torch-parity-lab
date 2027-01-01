@@ -2,7 +2,12 @@
 
 from pathlib import Path
 
-from keras_torch_parity.results import read_json, shared_settings, write_json
+from keras_torch_parity.results import (
+    read_json,
+    read_runs,
+    shared_settings,
+    write_json,
+)
 from keras_torch_parity.spec import ModelSpec
 from keras_torch_parity.stages import ALL_STAGES, BATCH_SIZE, SEEDS
 from keras_torch_parity.stats import summarise
@@ -11,14 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
-    runs: dict[str, dict[int, dict]] = {stage: {} for stage in ALL_STAGES}
-    for path in sorted((ROOT / "results" / "runs").glob("*.json")):
-        run = read_json(path)
-        runs[run["stage"]][run["seed"]] = run
-    missing = [f"{s}_seed{n}" for s in ALL_STAGES for n in SEEDS if n not in runs[s]]
-    if missing:
-        raise SystemExit(f"missing runs: {', '.join(missing)}")
     try:
+        runs = read_runs(ROOT / "results" / "runs", ALL_STAGES, SEEDS)
         settings = shared_settings(
             [run for s in ALL_STAGES for run in runs[s].values()]
         )

@@ -14,6 +14,7 @@ from keras_torch_parity.recipe import (
     train_keras,
     train_torch,
 )
+from keras_torch_parity.results import expected_fields, reuse_run, write_json
 from keras_torch_parity.spec import ModelSpec
 from keras_torch_parity.stages import KERAS_STAGES, LEARNING_RATE
 from keras_torch_parity.tf_model import TfDecoder, TfOptions, signature_default
@@ -165,6 +166,17 @@ def test_a_keras_stage_is_repeatable(runs):
 
 def test_seeds_give_different_initial_losses(runs):
     assert runs["T0"]["val_loss"][0] != runs["T1"]["val_loss"][0]
+
+
+def test_a_run_file_is_kept_only_for_its_own_framework_stage_and_seed(runs, tmp_path):
+    path = tmp_path / "K0_seed0.json"
+    write_json(path, runs["K0"])
+    assert reuse_run(path, expected_fields("keras", "K0", 0, STEPS, (0, STEPS)), False)
+    write_json(path, runs["T0"])
+    with pytest.raises(ValueError, match="framework, stage"):
+        reuse_run(path, expected_fields("keras", "K0", 0, STEPS, (0, STEPS)), False)
+    with pytest.raises(ValueError, match="seed"):
+        reuse_run(path, expected_fields("torch", "T", 1, STEPS, (0, STEPS)), False)
 
 
 def test_kc_follows_the_torch_run_when_the_weights_are_copied(runs):

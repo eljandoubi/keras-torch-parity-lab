@@ -48,6 +48,14 @@ def test_a_truncated_run_file_is_not_taken_for_a_finished_run(tmp_path):
     assert not reuse_run(path, SETTINGS, overwrite=True)
 
 
+@pytest.mark.parametrize("text", ["null", "[]", "123"])
+def test_a_run_file_that_is_not_a_json_object_is_refused(tmp_path, text):
+    path = tmp_path / "K7_seed0.json"
+    path.write_text(text)
+    with pytest.raises(ValueError, match="does not hold a run"):
+        reuse_run(path, SETTINGS, overwrite=False)
+
+
 def test_the_runs_of_a_summary_share_steps_evaluation_steps_and_versions():
     run = {**SETTINGS, "stage": "T", "seed": 0}
     assert shared_settings([run, {**run, "seed": 1}]) == SETTINGS

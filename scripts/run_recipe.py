@@ -12,15 +12,9 @@ from keras_torch_parity.recipe import (
     train_keras,
     train_torch,
 )
-from keras_torch_parity.results import library_versions, reuse_run, write_json
+from keras_torch_parity.results import expected_fields, reuse_run, write_json
 from keras_torch_parity.spec import ModelSpec
-from keras_torch_parity.stages import (
-    EVAL_STEPS,
-    KERAS_STAGES,
-    SEEDS,
-    STEPS,
-    TORCH_STAGE,
-)
+from keras_torch_parity.stages import EVAL_STEPS, SEEDS, STEPS, stages_to_run
 from keras_torch_parity.tf_model import configure_threads
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,23 +29,23 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "runs")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
+    try:
+        names = stages_to_run(args.framework, args.stages)
+    except ValueError as error:
+        parser.error(str(error))
     configure_threads()
     torch.set_num_threads(4)
     split = load_split(ROOT / "data" / "split.json")
     data = recipe_data(split, ModelSpec.context)
     spec = ModelSpec(vocab_size=data.vocab.size)
     eval_steps = tuple(s for s in EVAL_STEPS if s <= args.steps)
-    default = [TORCH_STAGE] if args.framework == "torch" else list(KERAS_STAGES)
-    names = args.stages or default
     stages = keras_stages(spec)
-    expected = {
-        "steps": args.steps,
-        "val_steps": list(eval_steps),
-        "versions": library_versions(),
-    }
     for name in names:
         for seed in args.seeds:
             path = args.out / f"{name}_seed{seed}.json"
+            expected = expected_fields(
+                args.framework, name, seed, args.steps, eval_steps
+            )
             try:
                 keep = reuse_run(path, expected, args.overwrite)
             except ValueError as error:

@@ -163,7 +163,7 @@ python scripts/report.py
 pytest -q
 ```
 
-The numbers were measured on Python 3.12, and `constraints.txt` pins the Python packages behind them, among them torch 2.16.0, tensorflow 2.22.1 (`tensorflow-cpu` on Linux), keras 3.16.0 and numpy 2.5.5. Python 3.11 is not supported: numpy 2.5.5 needs Python 3.12, TensorFlow 2.22.1 needs a numpy below 2.6, and the numpy that would match on 3.11 was not tested. `run_recipe.py` keeps a run file under `results/runs/` only when it was made with the same steps, evaluation steps and library versions, and it stops on a file made otherwise or cut short unless `--overwrite` is given. `summarise_recipe.py` stops when the run files disagree on those settings.
+The numbers were measured on Python 3.12, and `constraints.txt` pins the Python packages behind them, among them torch 2.16.0, tensorflow 2.22.1 (`tensorflow-cpu` on Linux), keras 3.16.0 and numpy 2.5.5. Python 3.11 is not supported: numpy 2.5.5 needs Python 3.12, TensorFlow 2.22.1 needs a numpy below 2.6, and the numpy that would match on 3.11 was not tested. `run_recipe.py` trains only the stages of the framework it is given. It keeps a run file under `results/runs/` only when the file holds the same framework, stage, seed, steps, evaluation steps and library versions, and it stops on a file made otherwise or cut short unless `--overwrite` is given. `summarise_recipe.py` and `make_figures.py` stop on a run file that is cut short or whose stage and seed do not match its name, and `summarise_recipe.py` also stops when the run files disagree on the settings.
 
 ## Protocol
 
