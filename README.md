@@ -17,7 +17,7 @@ The aligned builds pass both tolerances for every seed and for both attention va
 | Keras LayerNorm epsilon | `scratch` | 8.5e-04 | no | 7.2e-04 | yes |
 | Keras LayerNorm epsilon | `builtin` | 8.5e-04 | no | 7.2e-04 | yes |
 
-The cause search changes one setting at a time on the aligned `scratch` build. The Keras LayerNorm epsilon alone gives the same logit difference as the whole library-default build, so it is the only default that moves the logits here. A scale of `1/sqrt(128)` in place of `1/sqrt(32)` would move them most, but both libraries use `1/sqrt(32)` when the head width is the key width. The tanh GELU also crosses the logit tolerance, but both libraries default to the exact form. The mask constant and the softmax precision do not move the logits at this scale.
+The cause search changes one setting at a time on the aligned `scratch` build. The library-default build differs from the aligned one only by the LayerNorm epsilon, since the default GELU of `keras.activations.gelu` is the exact form of the spec, so its logit difference is the effect of the epsilon. A scale of `1/sqrt(128)` in place of `1/sqrt(32)` would move them most, but both libraries use `1/sqrt(32)` when the head width is the key width. The tanh GELU also crosses the logit tolerance, but both libraries default to the exact form. The mask constant and the softmax precision do not move the logits at this scale.
 
 | Change | Logits | Gradients | Logits move by more than 1e-4 |
 | --- | --- | --- | --- |

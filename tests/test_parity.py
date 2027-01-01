@@ -1,4 +1,5 @@
 import math
+from dataclasses import fields
 
 import keras
 import numpy as np
@@ -13,6 +14,7 @@ from keras_torch_parity.parity import (
     relative_difference,
     single_setting_changes,
 )
+from keras_torch_parity.spec import ModelSpec
 from keras_torch_parity.tf_model import VARIANTS, TfDecoder, TfOptions
 from keras_torch_parity.torch_model import TorchDecoder
 
@@ -75,6 +77,33 @@ def test_single_setting_changes_of_the_scratch_build(
     torch_model, tf_model = _twin(tiny_spec, "scratch", options)
     result = compare(torch_model, tf_model, make_batch(tiny_spec), pad_id=0)
     assert (result.max_abs_logit_difference > LOGIT_TOLERANCE) is is_cause
+
+
+def test_each_single_change_moves_one_setting_to_the_value_the_protocol_names():
+    # Protocol: epsilon 1e-3, tanh GELU, scale 1/sqrt(128) in place of 1/sqrt(32),
+    # mask constant -1e9 in place of minus infinity, softmax in float64.
+    spec = ModelSpec(vocab_size=11)
+    aligned = TfOptions.aligned(spec)
+    assert aligned.attention_scale == pytest.approx(1 / math.sqrt(32))
+    assert (aligned.layer_norm_eps, aligned.gelu_approximate) == (1e-5, False)
+    assert (aligned.mask_value, aligned.softmax_dtype) == (-math.inf, "float32")
+    expected = {
+        "layer_norm_eps": ("layer_norm_eps", 1e-3),
+        "gelu_tanh": ("gelu_approximate", True),
+        "attention_scale": ("attention_scale", pytest.approx(1 / math.sqrt(128))),
+        "mask_value": ("mask_value", -1e9),
+        "softmax_float64": ("softmax_dtype", "float64"),
+    }
+    changes = single_setting_changes(spec, aligned)
+    assert changes.keys() == expected.keys()
+    for name, (setting, value) in expected.items():
+        moved = {
+            f.name
+            for f in fields(TfOptions)
+            if getattr(changes[name], f.name) != getattr(aligned, f.name)
+        }
+        assert moved == {setting}, name
+        assert getattr(changes[name], setting) == value, name
 
 
 def test_tanh_gelu_differs_from_exact_gelu_as_hendrycks_and_gimpel_write_it():

@@ -3,11 +3,11 @@
 from dataclasses import replace
 from pathlib import Path
 
-import pytest
-
+from keras_torch_parity.parity import single_setting_changes
 from keras_torch_parity.recipe import keras_stages
 from keras_torch_parity.results import read_json
 from keras_torch_parity.spec import ModelSpec
+from keras_torch_parity.tf_model import TfOptions
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 README = (RESULTS.parent / "README.md").read_text()
@@ -33,10 +33,12 @@ def test_aligned_builds_pass_both_tolerances_for_both_variants():
     assert all(r["gradient_within_tolerance"] for r in rows)
 
 
-def test_the_layer_norm_epsilon_alone_gives_the_library_default_logit_difference():
-    epsilon, library = logit_max("change:layer_norm_eps"), logit_max("library_defaults")
-    assert epsilon == pytest.approx(library, rel=0.01)
-    assert library > PARITY["tolerances"]["logit"]
+def test_the_library_default_build_is_the_aligned_build_with_the_keras_epsilon():
+    spec = ModelSpec(vocab_size=11)
+    aligned = TfOptions.aligned(spec)
+    library = TfOptions.library_defaults(spec)
+    assert library != aligned
+    assert library == single_setting_changes(spec, aligned)["layer_norm_eps"]
 
 
 def test_the_single_changes_sort_as_the_cause_paragraph_says():
