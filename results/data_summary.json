@@ -1,0 +1,19 @@
+{
+  "conversion_failed": 0,
+  "kept": 22000,
+  "share_skipped": 0.0010897203051216855,
+  "symbols_per_molecule": {
+    "max": 63,
+    "mean": 37.337954545454544,
+    "median": 37.0,
+    "p95": 52.0
+  },
+  "table_rows": 249455,
+  "too_long": 24,
+  "train_molecules": 20000,
+  "unknown_symbols_in_validation": 0,
+  "val_molecules": 2000,
+  "validation_target_symbols": 76448,
+  "visited": 22024,
+  "vocabulary_size": 81
+}
