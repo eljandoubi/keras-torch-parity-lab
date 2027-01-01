@@ -5,6 +5,7 @@ import pytest
 from keras_torch_parity.defaults import (
     _mask_constants,
     closed_forms,
+    embedding_steps,
     keras_optimizer_defaults,
     one_step,
     read_defaults,
@@ -62,6 +63,7 @@ def test_stages_follow_the_table_order_and_only_mark_rows_that_differ(table):
         "K4",
         "K5",
         "K6",
+        "K7",
     ]
     assert not any(row["same"] for row in staged)
     assert all(not row["stage"] for row in table["rows"] if row["same"])
@@ -130,3 +132,11 @@ def test_every_quoted_statement_about_the_source_holds():
 
 def test_sampling_is_reproducible():
     assert sample_initialisations(64) == sample_initialisations(64)
+
+
+def test_repeated_embedding_id_moves_by_the_root_of_its_count_in_keras():
+    moved = embedding_steps()
+    assert moved["repeats"] == [1, 2, 4]
+    assert moved["torch"] == pytest.approx([-0.1, -0.1, -0.1], abs=1e-6)
+    root = math.sqrt(2) * 0.1
+    assert moved["keras"] == pytest.approx([-0.1, -root, -0.2], abs=1e-5)

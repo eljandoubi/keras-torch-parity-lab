@@ -3,6 +3,7 @@
 import importlib
 import inspect
 import math
+import re
 from typing import Any
 
 import keras
@@ -140,6 +141,28 @@ def zero_gradient_step(width: int = 3) -> dict[str, list[float]]:
     }
 
 
+def embedding_steps(repeats: tuple[int, ...] = (1, 2, 4)) -> dict[str, list[Any]]:
+    """Embedding weight after one Adam step from zero, when its id occurs n times."""
+    lr, eps = 0.1, 1e-8
+    moved: dict[str, list[Any]] = {"repeats": list(repeats), "torch": [], "keras": []}
+    for n in repeats:
+        layer = nn.Embedding(2, 1)
+        with torch.no_grad():
+            layer.weight.zero_()
+        layer(torch.zeros(n, dtype=torch.long)).sum().backward()
+        torch.optim.Adam(layer.parameters(), lr=lr, eps=eps).step()
+        moved["torch"].append(float(layer.weight.detach()[0, 0]))
+        embedding = keras.layers.Embedding(2, 1, embeddings_initializer="zeros")
+        embedding.build((None,))
+        variables = embedding.trainable_variables
+        with tf.GradientTape() as tape:
+            loss = tf.reduce_sum(embedding(tf.zeros(n, tf.int32)))
+        grads = tape.gradient(loss, variables)
+        keras.optimizers.Adam(learning_rate=lr, epsilon=eps).apply(grads, variables)
+        moved["keras"].append(float(embedding.embeddings.numpy()[0, 0]))
+    return moved
+
+
 def _mask_constants() -> dict[str, float | None]:
     from keras.src.backend.tensorflow.ops.nn import _get_large_negative
     from keras.src.layers.activations.softmax import _large_negative_number
@@ -153,7 +176,9 @@ def _mask_constants() -> dict[str, float | None]:
 def source_checks() -> dict[str, bool]:
     """Statements about the installed source that the table quotes."""
     from keras.src.backend.tensorflow import optimizer as keras_tf_optimizer
+    from keras.src.backend.tensorflow import sparse as keras_tf_sparse
     from keras.src.backend.tensorflow.ops import nn as keras_tf_nn
+    from keras.src.backend.tensorflow.ops import numpy as keras_tf_numpy
 
     attention_source = inspect.getsource(
         keras.layers.MultiHeadAttention._compute_attention
@@ -161,7 +186,23 @@ def source_checks() -> dict[str, bool]:
     adam_step = inspect.getsource(keras.optimizers.Adam.update_step)
     torch_adam_module = importlib.import_module("torch.optim.adam")
     torch_adam = inspect.getsource(torch_adam_module._single_tensor_adam)
+    sparse_source = inspect.getsource(keras_tf_sparse.elementwise_unary)
     return {
+        "torch Embedding returns a dense gradient unless sparse=True is passed": (
+            signature_default(nn.Embedding.__init__, "sparse") is False
+        ),
+        "keras square is applied to the values of each IndexedSlices slice": (
+            re.search(
+                r"@sparse\.elementwise_unary\s+def square\(",
+                inspect.getsource(keras_tf_numpy),
+            )
+            is not None
+            and "isinstance(x, tf.IndexedSlices)" in sparse_source
+            and "func(x.values" in sparse_source
+        ),
+        "keras Adam squares the gradient as it is given, before any sum of slices": (
+            "numpy.square(gradient)" in adam_step
+        ),
         "torch Linear kernel is kaiming_uniform_ with a=sqrt(5)": (
             "init.kaiming_uniform_(self.weight, a=math.sqrt(5))"
             in inspect.getsource(nn.Linear.reset_parameters)
@@ -251,6 +292,11 @@ def read_defaults() -> dict[str, Any]:
     constants = _mask_constants()
     fused, layer = constants["keras_fused_attention"], constants["keras_softmax_layer"]
     step = one_step()
+    embedding = embedding_steps()
+    embedding_same = all(
+        abs(a - b) < 1e-4
+        for a, b in zip(embedding["torch"], embedding["keras"], strict=True)
+    )
     rows = [
         _row("D1", "LayerNorm epsilon", t_eps, k_eps, t_eps == k_eps, "K1"),
         _row(
@@ -355,12 +401,21 @@ def read_defaults() -> dict[str, Any]:
             k_opt["learning_rate"],
             t_opt["lr"] == k_opt["learning_rate"],
         ),
+        _row(
+            "D20",
+            "First Adam step of an embedding row whose id occurs n times in a batch",
+            "lr, whatever n",
+            "lr times sqrt(n)",
+            embedding_same,
+            "K7",
+        ),
     ]
     return {
         "rows": rows,
         "initialisation_samples": sample_initialisations(),
         "initialisation_closed_forms": closed_forms(),
         "one_adam_step_from_2_with_gradient_1_lr_0.1_eps_0.5": step,
+        "embedding_adam_step_from_zero_lr_0.1_ids_1_2_4": embedding,
         "zero_gradient_step_kernel_bias_mean": zero_gradient_step(),
         "source_checks": source_checks(),
     }

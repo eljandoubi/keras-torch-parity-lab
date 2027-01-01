@@ -1,4 +1,21 @@
 {
+  "embedding_adam_step_from_zero_lr_0.1_ids_1_2_4": {
+    "keras": [
+      -0.09999929368495941,
+      -0.141420379281044,
+      -0.1999986320734024
+    ],
+    "repeats": [
+      1,
+      2,
+      4
+    ],
+    "torch": [
+      -0.09999998658895493,
+      -0.09999998658895493,
+      -0.09999998658895493
+    ]
+  },
   "initialisation_closed_forms": {
     "keras.attention.bias": {
       "bound": 0.0,
@@ -258,15 +275,26 @@
       "same": true,
       "stage": "",
       "torch": "0.001"
+    },
+    {
+      "id": "D20",
+      "item": "First Adam step of an embedding row whose id occurs n times in a batch",
+      "keras": "lr times sqrt(n)",
+      "same": false,
+      "stage": "K7",
+      "torch": "lr, whatever n"
     }
   ],
   "source_checks": {
+    "keras Adam squares the gradient as it is given, before any sum of slices": true,
     "keras GlorotUniform limit is sqrt(6 / (fan_in + fan_out))": true,
     "keras applies attention dropout after the softmax": true,
     "keras epsilon is added to sqrt(v) before the step size correction": true,
     "keras fused attention softmax runs in at least float32": true,
+    "keras square is applied to the values of each IndexedSlices slice": true,
     "keras weight decay subtracts variable * wd * lr before the update": true,
     "torch Embedding is normal_ with mean 0 and std 1": true,
+    "torch Embedding returns a dense gradient unless sparse=True is passed": true,
     "torch Linear bias is uniform in 1/sqrt(fan_in)": true,
     "torch Linear kernel is kaiming_uniform_ with a=sqrt(5)": true,
     "torch applies attention dropout to the softmax output": true,
