@@ -1,4 +1,4 @@
-"""Each sentence of the README Results that is not generated, checked on results/."""
+"""README sentences that are not generated but state a result, checked on results/."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -10,6 +10,7 @@ from keras_torch_parity.results import read_json
 from keras_torch_parity.spec import ModelSpec
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
+README = (RESULTS.parent / "README.md").read_text()
 PARITY = read_json(RESULTS / "parity.json")
 RECIPE = read_json(RESULTS / "recipe.json")
 STAGES = RECIPE["stages"]
@@ -106,3 +107,16 @@ def test_the_initial_weights_of_k7_match_the_torch_statistics():
     assert check["stage"] == "K7"
     assert check["worst_large_deviation"] < 0.03
     assert check["constants_equal"]
+
+
+def test_the_limits_give_the_conditions_of_the_timings():
+    c = read_json(RESULTS / "pipeline_export.json")["conditions"]
+    limits = README.split("\n## Limits\n")[1]
+    bullet = next(line for line in limits.splitlines() if "timings" in line)
+    assert f"({c['machine']}, {c['cpu_count']} logical CPUs)" in bullet
+    threads = f"{c['tensorflow_intra_op_threads']} intra-op and "
+    threads += f"{c['tensorflow_inter_op_threads']} inter-op threads"
+    assert threads in bullet
+    assert f"PyTorch to {c['torch_threads']} threads" in bullet
+    calls = f"{c['warmup_calls']} warm-up calls and {c['repeats']} timed calls"
+    assert calls in bullet

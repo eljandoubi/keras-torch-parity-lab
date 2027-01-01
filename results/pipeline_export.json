@@ -1,4 +1,14 @@
 {
+  "conditions": {
+    "cpu_count": 10,
+    "machine": "arm64",
+    "platform": "macOS-27.3.1-arm64-arm-64bit",
+    "repeats": 30,
+    "tensorflow_inter_op_threads": 2,
+    "tensorflow_intra_op_threads": 4,
+    "torch_threads": 4,
+    "warmup_calls": 3
+  },
   "export": {
     "max_abs_difference": 0.0,
     "reloaded_in_fresh_process": true,
@@ -6,9 +16,9 @@
     "tolerance": 1e-05
   },
   "load_average": [
-    5.37,
-    6.44,
-    8.17
+    3.75,
+    3.9,
+    4.76
   ],
   "pipelines": {
     "batch_size": 64,
@@ -97,48 +107,47 @@
     ],
     "train_rows": 20000
   },
-  "repeats": 30,
   "timings": {
     "batch_1": {
       "load_average_after": [
-        5.75,
-        6.53,
-        8.21
+        3.47,
+        3.85,
+        4.75
       ],
       "load_average_before": [
-        5.99,
-        6.59,
-        8.24
+        3.47,
+        3.85,
+        4.75
       ],
       "measured": {
         "Keras eager": {
-          "load1_mean": 5.88,
-          "median_ms": 20.81618800002616,
-          "min_ms": 20.39237497956492,
+          "load1_mean": 3.47,
+          "median_ms": 20.947708006133325,
+          "min_ms": 20.433208002941683,
           "repeats": 30
         },
         "PyTorch eager": {
-          "load1_mean": 5.88,
-          "median_ms": 0.985062011750415,
-          "min_ms": 0.8998329867608845,
+          "load1_mean": 3.47,
+          "median_ms": 0.9767915034899488,
+          "min_ms": 0.8923329878598452,
           "repeats": 30
         },
         "SavedModel reloaded": {
-          "load1_mean": 5.88,
-          "median_ms": 1.5828125033294782,
-          "min_ms": 1.537542004371062,
+          "load1_mean": 3.47,
+          "median_ms": 1.5698754868935794,
+          "min_ms": 1.511874987045303,
           "repeats": 30
         },
         "tf.function": {
-          "load1_mean": 5.88,
-          "median_ms": 1.4218330034054816,
-          "min_ms": 1.3587080175057054,
+          "load1_mean": 3.47,
+          "median_ms": 1.4169375062920153,
+          "min_ms": 1.3255829981062561,
           "repeats": 30
         },
         "tf.function jit_compile": {
-          "load1_mean": 5.88,
-          "median_ms": 1.4257295115385205,
-          "min_ms": 1.3427079829853028,
+          "load1_mean": 3.47,
+          "median_ms": 1.418645988451317,
+          "min_ms": 1.3675829977728426,
           "repeats": 30
         }
       },
@@ -146,44 +155,44 @@
     },
     "batch_32": {
       "load_average_after": [
-        5.37,
-        6.44,
-        8.17
+        3.75,
+        3.9,
+        4.76
       ],
       "load_average_before": [
-        5.75,
-        6.53,
-        8.21
+        3.47,
+        3.85,
+        4.75
       ],
       "measured": {
         "Keras eager": {
-          "load1_mean": 5.74,
-          "median_ms": 57.033125005546026,
-          "min_ms": 42.90025000227615,
+          "load1_mean": 3.57,
+          "median_ms": 50.49902050814126,
+          "min_ms": 43.830083013745025,
           "repeats": 30
         },
         "PyTorch eager": {
-          "load1_mean": 5.74,
-          "median_ms": 9.183083500829525,
-          "min_ms": 6.739875010680407,
+          "load1_mean": 3.57,
+          "median_ms": 8.978124998975545,
+          "min_ms": 6.566542026121169,
           "repeats": 30
         },
         "SavedModel reloaded": {
-          "load1_mean": 5.72,
-          "median_ms": 26.153062513913028,
-          "min_ms": 18.808708002325147,
+          "load1_mean": 3.58,
+          "median_ms": 22.717145504429936,
+          "min_ms": 18.975583981955424,
           "repeats": 30
         },
         "tf.function": {
-          "load1_mean": 5.74,
-          "median_ms": 25.190229483996518,
-          "min_ms": 18.597375019453466,
+          "load1_mean": 3.58,
+          "median_ms": 22.566333500435576,
+          "min_ms": 17.846374976215884,
           "repeats": 30
         },
         "tf.function jit_compile": {
-          "load1_mean": 5.72,
-          "median_ms": 17.78229149931576,
-          "min_ms": 12.467624997952953,
+          "load1_mean": 3.58,
+          "median_ms": 15.822729503270239,
+          "min_ms": 12.559833005070686,
           "repeats": 30
         }
       },

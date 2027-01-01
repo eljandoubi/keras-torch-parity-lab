@@ -122,26 +122,26 @@ The native shuffles of the two libraries give different orders. Each cell below 
 
 The SavedModel reloaded in a fresh process gives exactly the same outputs as the in-memory model on 64 validation sequences (tolerance 1.0e-05).
 
-The timings are medians of single calls taken in turn, so that a change of load is shared by all the configurations. The last column is the load of the laptop. Relative to PyTorch eager, at batch size 1, Keras eager takes 21.1 times as long and the fastest TensorFlow configuration, `tf.function`, 1.44 times; at batch size 32, Keras eager takes 6.2 times as long and the fastest TensorFlow configuration, `tf.function jit_compile`, 1.94 times.
+The timings are medians of single calls taken in turn, so that a change of load is shared by all the configurations. Each configuration got 3 warm-up calls and then 30 timed calls, on `macOS-27.3.1-arm64-arm-64bit` (arm64, 10 logical CPUs) with TensorFlow held to 4 intra-op and 2 inter-op threads and PyTorch to 4 threads. The last column is the load of the laptop. Relative to PyTorch eager, at batch size 1, Keras eager takes 21.4 times as long and the fastest TensorFlow configuration, `tf.function`, 1.45 times; at batch size 32, Keras eager takes 5.6 times as long and the fastest TensorFlow configuration, `tf.function jit_compile`, 1.76 times.
 
 | Batch | Configuration | Median ms | Relative to PyTorch | Load |
 | --- | --- | --- | --- | --- |
-| 1 | Keras eager | 20.8 | 21.13 | 5.9 |
-| 1 | PyTorch eager | 1.0 | 1.00 | 5.9 |
-| 1 | SavedModel reloaded | 1.6 | 1.61 | 5.9 |
-| 1 | tf.function | 1.4 | 1.44 | 5.9 |
-| 1 | tf.function jit_compile | 1.4 | 1.45 | 5.9 |
-| 32 | Keras eager | 57.0 | 6.21 | 5.7 |
-| 32 | PyTorch eager | 9.2 | 1.00 | 5.7 |
-| 32 | SavedModel reloaded | 26.2 | 2.85 | 5.7 |
-| 32 | tf.function | 25.2 | 2.74 | 5.7 |
-| 32 | tf.function jit_compile | 17.8 | 1.94 | 5.7 |
+| 1 | Keras eager | 20.9 | 21.45 | 3.5 |
+| 1 | PyTorch eager | 1.0 | 1.00 | 3.5 |
+| 1 | SavedModel reloaded | 1.6 | 1.61 | 3.5 |
+| 1 | tf.function | 1.4 | 1.45 | 3.5 |
+| 1 | tf.function jit_compile | 1.4 | 1.45 | 3.5 |
+| 32 | Keras eager | 50.5 | 5.62 | 3.6 |
+| 32 | PyTorch eager | 9.0 | 1.00 | 3.6 |
+| 32 | SavedModel reloaded | 22.7 | 2.53 | 3.6 |
+| 32 | tf.function | 22.6 | 2.51 | 3.6 |
+| 32 | tf.function jit_compile | 15.8 | 1.76 | 3.6 |
 
 ## What is in the repo
 
 - `src/keras_torch_parity/` is the package. `spec.py` holds the architecture once, `torch_model.py` and `tf_model.py` the two implementations, and `mapping.py` the table that carries PyTorch weights into Keras. `parity.py` is P1 and `defaults.py` is P2. `recipe.py`, `stages.py` and `stats.py` hold the stages, the two training loops and the statistics of P3, and `initcheck.py` compares the initial weights of a Keras stage with the PyTorch ones. `pipelines.py`, `serving.py` and `reload_check.py` are P4. `data.py`, `fetch.py`, `results.py`, `tables.py` and `figures.py` load the data and write the reports.
 - `scripts/` has one script per experiment: `run_parity.py`, `defaults_table.py`, `run_recipe.py` with `summarise_recipe.py` and `check_initialisation.py`, and `run_pipeline_export.py`. `fetch_data.py` and `prepare_data.py` build the data, `make_figures.py` draws the figures and `report.py` prints every table of this README from `results/`.
-- `tests/` checks each module against hand calculations or a NumPy reference. One test compares the tables of this README with the output of `scripts/report.py`, and `tests/test_claims.py` checks on `results/` each sentence of the Results that is not generated.
+- `tests/` checks each module against hand calculations or a NumPy reference. One test compares the tables of this README with the output of `scripts/report.py`, and `tests/test_claims.py` checks on `results/` each sentence of the Results that is not generated and the timing conditions of the Limits.
 - `results/` holds the JSON files that every number comes from, one file per training run under `results/runs/`, and the figures.
 
 ## Reproduce
@@ -226,7 +226,7 @@ Each claim below names its source and the exact form that was tested. A source m
 - Each stage has three seeds, so the 95 percent bootstrap interval of a mean is the range of the three values, and a share of the gap that is small against the seed spread cannot be told from noise.
 - The stages are cumulative and follow the order of the defaults table. Another order would give other shares, and two defaults that interact, K2 and K3 here, cannot be separated by it.
 - The papers marked "not re-read" in the method notes were not opened, and the ZINC terms of use were not read.
-- The timings come from a laptop CPU that other processes were using; the load is in the table. They are relative to PyTorch eager and are not a benchmark.
+- The timings come from one laptop CPU (arm64, 10 logical CPUs) that other processes were using; the load is in the table. TensorFlow was held to 4 intra-op and 2 inter-op threads and PyTorch to 4 threads, and each configuration got 3 warm-up calls and 30 timed calls. The timings are relative to PyTorch eager and are not a benchmark; other thread limits or another machine would change them.
 - `constraints.txt` pins the versions behind the numbers and the CI file installs them. The CI has not run, because nothing from this folder was pushed.
 - The defaults table and its source checks describe torch 2.16.0, tensorflow 2.22.1 and keras 3.16.0. They are meant to fail on a version that changes one of those defaults or moves a private module that a check reads.
 

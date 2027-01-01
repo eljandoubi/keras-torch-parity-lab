@@ -106,6 +106,16 @@ def pipe():
                 "unsupported": {"tf.function jit_compile": "RuntimeError: none"},
             }
         },
+        "conditions": {
+            "platform": "Linux-6.1.0-x86_64-with-glibc2.36",
+            "machine": "x86_64",
+            "cpu_count": 8,
+            "tensorflow_intra_op_threads": 4,
+            "tensorflow_inter_op_threads": 2,
+            "torch_threads": 3,
+            "warmup_calls": 3,
+            "repeats": 30,
+        },
     }
 
 
@@ -134,6 +144,15 @@ def test_export_sentence_and_timing_table():
     assert (
         lines[4]
         == "| 1 | tf.function jit_compile | not run | none | RuntimeError: none |"
+    )
+
+
+def test_conditions_sentence_by_hand():
+    assert tables.conditions_sentence(pipe()) == (
+        "Each configuration got 3 warm-up calls and then 30 timed calls, on "
+        "`Linux-6.1.0-x86_64-with-glibc2.36` (x86_64, 8 logical CPUs) with "
+        "TensorFlow held to 4 intra-op and 2 inter-op threads and PyTorch to 3 "
+        "threads."
     )
 
 
@@ -347,4 +366,5 @@ def test_all_tables_reads_the_result_files(tmp_path):
         "p3_attribution",
     } <= set(found)
     assert {"p4_equality", "p4_pipelines", "p4_shuffles", "p4_export"} <= set(found)
+    assert found["p4_conditions"] == tables.conditions_sentence(pipe())
     assert found["p1_parity"] == tables.parity_table(parity_rows())

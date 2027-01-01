@@ -1,5 +1,7 @@
 """P4: input pipelines, SavedModel export and reload, and forward-pass timings."""
 
+import os
+import platform
 import tempfile
 from pathlib import Path
 
@@ -27,7 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 EPOCHS = 2
 FIXED_ROWS = 64
 BATCH_SIZES = (1, 32)
+WARMUP = 3
 REPEATS = 30
+TORCH_THREADS = 4
 
 
 def forward_calls(torch_model, tf_model, saved, rows: np.ndarray) -> dict:
@@ -58,7 +62,7 @@ def timings(torch_model, tf_model, saved, tokens: np.ndarray) -> dict:
         unsupported = {}
         for name, call in calls.items():
             try:
-                for _ in range(3):
+                for _ in range(WARMUP):
                     call()
                 usable[name] = call
             except Exception as error:
@@ -75,9 +79,24 @@ def timings(torch_model, tf_model, saved, tokens: np.ndarray) -> dict:
     return result
 
 
+def conditions() -> dict:
+    """Machine, thread limits and call counts of the timings, read at run time."""
+    threading = tf.config.threading
+    return {
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "cpu_count": os.cpu_count(),
+        "tensorflow_intra_op_threads": threading.get_intra_op_parallelism_threads(),
+        "tensorflow_inter_op_threads": threading.get_inter_op_parallelism_threads(),
+        "torch_threads": torch.get_num_threads(),
+        "warmup_calls": WARMUP,
+        "repeats": REPEATS,
+    }
+
+
 def main() -> None:
     configure_threads()
-    torch.set_num_threads(4)
+    torch.set_num_threads(TORCH_THREADS)
     split = load_split(ROOT / "data" / "split.json")
     data = recipe_data(split, ModelSpec.context)
     spec = ModelSpec(vocab_size=data.vocab.size)
@@ -121,7 +140,7 @@ def main() -> None:
             "reloaded_in_fresh_process": True,
         },
         "timings": measured,
-        "repeats": REPEATS,
+        "conditions": conditions(),
         "versions": library_versions(),
         "load_average": load_average(),
     }

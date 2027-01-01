@@ -275,6 +275,19 @@ def timing_table(pipe: dict[str, Any]) -> str:
     return _table(header, rows)
 
 
+def conditions_sentence(pipe: dict[str, Any]) -> str:
+    """Call counts, machine and thread limits under which the timings were taken."""
+    c = pipe["conditions"]
+    return (
+        f"Each configuration got {c['warmup_calls']} warm-up calls and then "
+        f"{c['repeats']} timed calls, on `{c['platform']}` ({c['machine']}, "
+        f"{c['cpu_count']} logical CPUs) with TensorFlow held to "
+        f"{c['tensorflow_intra_op_threads']} intra-op and "
+        f"{c['tensorflow_inter_op_threads']} inter-op threads and PyTorch to "
+        f"{c['torch_threads']} threads."
+    )
+
+
 def speed_sentence(pipe: dict[str, Any]) -> str:
     """Keras eager and the fastest TensorFlow configuration against PyTorch eager."""
     parts = []
@@ -455,6 +468,7 @@ def all_tables(results: Path) -> dict[str, str]:
         "p4_pipelines": pipeline_table(pipe),
         "p4_shuffles": shuffle_table(pipe),
         "p4_export": export_sentence(pipe),
+        "p4_conditions": conditions_sentence(pipe),
         "p4_speed": speed_sentence(pipe),
         "p4_timings": timing_table(pipe),
     }
