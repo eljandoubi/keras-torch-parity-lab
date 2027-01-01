@@ -170,8 +170,8 @@ def sample_initialisations(width: int = PROBE_WIDTH) -> dict[str, dict[str, floa
     }
 
 
-def closed_forms(width: int = PROBE_WIDTH) -> dict[str, dict[str, float]]:
-    """Bound and standard deviation implied by the source for each sampled tensor."""
+def closed_forms(width: int = PROBE_WIDTH) -> dict[str, dict[str, float | None]]:
+    """Bound (None if unbounded) and std implied by the source for each tensor."""
     fan_out = 4 * width
     embedding = keras.layers.Embedding(PROBE_VOCAB, width).embeddings_initializer
     keras_embedding_bound = float(embedding.get_config()["maxval"])
@@ -185,7 +185,7 @@ def closed_forms(width: int = PROBE_WIDTH) -> dict[str, dict[str, float]]:
         "torch.attention.in_proj": uniform(math.sqrt(6 / (width + 3 * width))),
         "torch.attention.out_proj": uniform(1 / math.sqrt(width)),
         "torch.attention.bias": {"bound": 0.0, "std": 0.0},
-        "torch.embedding": {"bound": math.inf, "std": 1.0},
+        "torch.embedding": {"bound": None, "std": 1.0},
         "keras.dense.kernel": uniform(math.sqrt(6 / (width + fan_out))),
         "keras.dense.bias": {"bound": 0.0, "std": 0.0},
         "keras.attention.kernel": uniform(math.sqrt(6 / (width + width))),

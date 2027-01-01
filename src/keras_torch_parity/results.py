@@ -41,7 +41,8 @@ def replace_text(path: Path, text: str) -> None:
 
 def write_json(path: Path, payload: Any) -> Path:
     """Write payload as sorted, indented JSON and return the path."""
-    replace_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    text = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
+    replace_text(path, text + "\n")
     return path
 
 

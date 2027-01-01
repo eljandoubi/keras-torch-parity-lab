@@ -50,7 +50,7 @@
       "std": 0.02551551815399144
     },
     "torch.embedding": {
-      "bound": Infinity,
+      "bound": null,
       "std": 1.0
     },
     "torch.linear.bias": {

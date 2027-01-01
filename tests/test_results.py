@@ -1,3 +1,5 @@
+import json
+import math
 import os
 from pathlib import Path
 
@@ -12,6 +14,26 @@ from keras_torch_parity.results import (
 )
 
 SETTINGS = {"steps": 200, "val_steps": [0, 100, 200], "versions": {"torch": "2.16.0"}}
+RESULTS = Path(__file__).resolve().parents[1] / "results"
+
+
+def refuse_constant(name: str) -> None:
+    raise ValueError(f"{name} is not strict JSON")
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
+def test_write_json_refuses_numbers_that_strict_json_cannot_hold(tmp_path, value):
+    with pytest.raises(ValueError):
+        write_json(tmp_path / "a.json", {"bound": value})
+    assert not list(tmp_path.iterdir())
+
+
+def test_every_result_file_is_strict_json():
+    paths = sorted(RESULTS.rglob("*.json"))
+    # Six summary files and the 30 run files of P3.
+    assert len(paths) == 36
+    for path in paths:
+        json.loads(path.read_text(), parse_constant=refuse_constant)
 
 
 def test_write_json_sorts_the_keys_and_ends_with_a_newline(tmp_path):

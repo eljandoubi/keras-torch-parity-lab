@@ -166,7 +166,7 @@ def test_sampled_initial_weights_match_the_closed_forms(table):
             assert measured["min"] == measured["max"] == 0.0, name
             continue
         assert measured["std"] == pytest.approx(form["std"], rel=0.01), name
-        if math.isfinite(form["bound"]):
+        if form["bound"] is not None:
             largest = max(abs(measured["min"]), abs(measured["max"]))
             assert largest <= form["bound"] * (1 + 1e-6), name
             assert largest >= form["bound"] * 0.999, name
@@ -175,6 +175,8 @@ def test_sampled_initial_weights_match_the_closed_forms(table):
 def test_closed_forms_by_hand():
     # Width 512: torch Linear bound 1/sqrt(512); Keras Dense sqrt(6 / (512 + 2048)).
     forms = closed_forms(512)
+    # torch.nn.Embedding draws from N(0, 1), which has no bound.
+    assert forms["torch.embedding"] == {"bound": None, "std": 1.0}
     assert forms["torch.linear.kernel"]["bound"] == pytest.approx(0.0441942, abs=1e-7)
     assert forms["keras.dense.kernel"]["bound"] == pytest.approx(0.0484123, abs=1e-7)
     assert forms["torch.attention.in_proj"]["bound"] == pytest.approx(
