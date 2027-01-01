@@ -1,0 +1,294 @@
+{
+  "batch": "first 64 validation sequences",
+  "load_average": [
+    13.19,
+    11.01,
+    16.3
+  ],
+  "rows": [
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.5711452296612565e-06,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0008525848388671875,
+      "max_relative_gradient_difference": 0.0006187240132422768,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "pos_emb.weight"
+    },
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.5599677119389465e-06,
+      "seed": 0,
+      "variant": "builtin",
+      "worst_parameter": "blocks.1.attn.in_proj_weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0008525848388671875,
+      "max_relative_gradient_difference": 0.0006187240132422768,
+      "seed": 0,
+      "variant": "builtin",
+      "worst_parameter": "pos_emb.weight"
+    },
+    {
+      "build": "change:layer_norm_eps",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0008525848388671875,
+      "max_relative_gradient_difference": 0.0006187240132422768,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "pos_emb.weight"
+    },
+    {
+      "build": "change:gelu_tanh",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.00016187503933906555,
+      "max_relative_gradient_difference": 0.00024361575416710299,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.ln2.weight"
+    },
+    {
+      "build": "change:attention_scale",
+      "gradient_within_tolerance": false,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.14356616139411926,
+      "max_relative_gradient_difference": 0.2080135293413793,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "blocks.3.ln1.weight"
+    },
+    {
+      "build": "change:mask_value",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.5711452296612565e-06,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "change:softmax_float64",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.430511474609375e-06,
+      "max_relative_gradient_difference": 2.5711452296612565e-06,
+      "seed": 0,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.430511474609375e-06,
+      "max_relative_gradient_difference": 2.326497333683959e-06,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007143020629882812,
+      "max_relative_gradient_difference": 0.0006532216058850031,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.2.fc2.weight"
+    },
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.430511474609375e-06,
+      "max_relative_gradient_difference": 2.3981043327835677e-06,
+      "seed": 1,
+      "variant": "builtin",
+      "worst_parameter": "blocks.2.attn.in_proj_weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007143020629882812,
+      "max_relative_gradient_difference": 0.0006532216058850031,
+      "seed": 1,
+      "variant": "builtin",
+      "worst_parameter": "blocks.2.fc2.weight"
+    },
+    {
+      "build": "change:layer_norm_eps",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007143020629882812,
+      "max_relative_gradient_difference": 0.0006532216058850031,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.2.fc2.weight"
+    },
+    {
+      "build": "change:gelu_tanh",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.00014716386795043945,
+      "max_relative_gradient_difference": 0.00023347327154626715,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.2.ln2.weight"
+    },
+    {
+      "build": "change:attention_scale",
+      "gradient_within_tolerance": false,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.16541534662246704,
+      "max_relative_gradient_difference": 0.13553633755958341,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.2.ln1.weight"
+    },
+    {
+      "build": "change:mask_value",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.430511474609375e-06,
+      "max_relative_gradient_difference": 2.326497333683959e-06,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "change:softmax_float64",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.430511474609375e-06,
+      "max_relative_gradient_difference": 2.326497333683959e-06,
+      "seed": 1,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.in_proj_weight"
+    },
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.4752654152846846e-06,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.out_proj.weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007853507995605469,
+      "max_relative_gradient_difference": 0.0007232796318265963,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.fc2.weight"
+    },
+    {
+      "build": "aligned",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.574276031896072e-06,
+      "seed": 2,
+      "variant": "builtin",
+      "worst_parameter": "blocks.0.attn.out_proj.weight"
+    },
+    {
+      "build": "library_defaults",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007853507995605469,
+      "max_relative_gradient_difference": 0.0007232796318265963,
+      "seed": 2,
+      "variant": "builtin",
+      "worst_parameter": "blocks.0.fc2.weight"
+    },
+    {
+      "build": "change:layer_norm_eps",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.0007853507995605469,
+      "max_relative_gradient_difference": 0.0007232796318265963,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.fc2.weight"
+    },
+    {
+      "build": "change:gelu_tanh",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.00013554096221923828,
+      "max_relative_gradient_difference": 0.00020865831785336743,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.fc1.weight"
+    },
+    {
+      "build": "change:attention_scale",
+      "gradient_within_tolerance": false,
+      "logit_within_tolerance": false,
+      "max_abs_logit_difference": 0.1475030779838562,
+      "max_relative_gradient_difference": 0.10793759915817396,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.2.ln1.weight"
+    },
+    {
+      "build": "change:mask_value",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.3113021850585938e-06,
+      "max_relative_gradient_difference": 2.4752654152846846e-06,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.out_proj.weight"
+    },
+    {
+      "build": "change:softmax_float64",
+      "gradient_within_tolerance": true,
+      "logit_within_tolerance": true,
+      "max_abs_logit_difference": 1.0728836059570312e-06,
+      "max_relative_gradient_difference": 2.3762547986732973e-06,
+      "seed": 2,
+      "variant": "scratch",
+      "worst_parameter": "blocks.0.attn.out_proj.weight"
+    }
+  ],
+  "tolerances": {
+    "gradient": 0.001,
+    "logit": 0.0001
+  },
+  "versions": {
+    "keras": "3.16.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "selfies": "2.2.0",
+    "tensorflow": "2.22.1",
+    "torch": "2.16.0"
+  },
+  "vocabulary_size": 81
+}
