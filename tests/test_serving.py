@@ -20,6 +20,7 @@ def test_export_reloads_in_a_fresh_process_and_matches(tiny_spec, make_batch, tm
     result = reload_in_fresh_process(tmp_path / "saved", inputs, reference)
     assert result["max_abs_difference"] <= TOLERANCE
     assert result["output_shape"] == list(reference.shape)
+    assert [p.name for p in tmp_path.iterdir()] == ["saved"]
 
 
 def test_a_wrong_reference_is_reported_not_hidden(tiny_spec, make_batch, tmp_path):
@@ -35,6 +36,14 @@ def test_a_missing_model_raises(tmp_path):
     with pytest.raises(RuntimeError):
         reload_in_fresh_process(
             tmp_path / "nothing", np.zeros((1, 2)), np.zeros((1, 2))
+        )
+
+
+def test_a_reload_that_outlives_its_timeout_raises(tmp_path):
+    # The new interpreter needs far more than 10 ms to import TensorFlow.
+    with pytest.raises(RuntimeError, match="did not finish"):
+        reload_in_fresh_process(
+            tmp_path / "nothing", np.zeros((1, 2)), np.zeros((1, 2)), timeout=0.01
         )
 
 

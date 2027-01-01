@@ -5,6 +5,7 @@ import os
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -17,6 +18,7 @@ from .tf_model import TfDecoder
 
 RELOAD_SCRIPT = Path(__file__).with_name("reload_check.py")
 TOLERANCE = 1e-5
+RELOAD_TIMEOUT = 600.0
 
 
 def export_model(model: TfDecoder, path: Path) -> None:
@@ -25,24 +27,25 @@ def export_model(model: TfDecoder, path: Path) -> None:
 
 
 def reload_in_fresh_process(
-    path: Path, inputs: np.ndarray, reference: np.ndarray
+    path: Path,
+    inputs: np.ndarray,
+    reference: np.ndarray,
+    timeout: float = RELOAD_TIMEOUT,
 ) -> dict[str, Any]:
     """Run reload_check.py in a new interpreter and return its parsed JSON line."""
-    work = path.parent
-    np.save(work / "inputs.npy", inputs.astype(np.int32))
-    np.save(work / "reference.npy", reference)
-    done = subprocess.run(
-        [
-            sys.executable,
-            str(RELOAD_SCRIPT),
-            str(path),
-            str(work / "inputs.npy"),
-            str(work / "reference.npy"),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    with tempfile.TemporaryDirectory() as work:
+        inputs_path = Path(work) / "inputs.npy"
+        reference_path = Path(work) / "reference.npy"
+        np.save(inputs_path, inputs.astype(np.int32))
+        np.save(reference_path, reference)
+        command = [sys.executable, str(RELOAD_SCRIPT), str(path)]
+        command += [str(inputs_path), str(reference_path)]
+        try:
+            done = subprocess.run(
+                command, capture_output=True, text=True, check=False, timeout=timeout
+            )
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError(f"the reload did not finish in {timeout} s") from error
     if done.returncode != 0:
         raise RuntimeError(done.stderr[-2000:])
     return json.loads(done.stdout.strip().splitlines()[-1])
